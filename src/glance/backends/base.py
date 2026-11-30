@@ -52,6 +52,9 @@ class Ctx:
     # `[general] correction`: "minimal" fixes mistakes only; "fluent" may also reword a
     # sentence a little to make it grammatical (`backends.corrected.fluent_ok`).
     correction: str = "minimal"
+    # "Your voice" (`[style] voice`): the user's note on how they write, from Settings. Only
+    # rewrites use it (`prompts.voice_for`), on stdin in <glance_voice>.
+    voice: str = ""
 
 
 @dataclass(frozen=True)
@@ -238,11 +241,12 @@ class BaseBackend:
         return parse_analysis(self._json(system + REPAIR_SUFFIX, user, ANALYZE_SCHEMA, left))
 
     def rewrite(self, text: str, tone: str, ctx: Ctx, custom: str | None = None) -> Iterator[str]:
-        from glance.backends.prompts import INSTRUCTED, rewrite_system, user_block
+        from glance.backends.prompts import INSTRUCTED, rewrite_system, user_block, voice_for
 
         instruction = custom if tone in INSTRUCTED else None  # typed text: stdin/body only
         yield from self._stream(
-            rewrite_system(tone, ctx), user_block(text, instruction), REWRITE_TIMEOUT_S
+            rewrite_system(tone, ctx), user_block(text, instruction, voice_for(tone, ctx)),
+            REWRITE_TIMEOUT_S
         )
 
     def complete(self, prefix: str, ctx: Ctx) -> Iterator[str]:

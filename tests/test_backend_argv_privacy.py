@@ -78,3 +78,50 @@ def test_api_carries_the_custom_instruction_in_the_user_message_only(provider):
     user = next(m["content"] for m in msgs if m["role"] == "user")
     assert INSTR_MARK not in system and TEXT_MARK not in system
     assert f"be a {INSTR_MARK}" in user and f"hello {TEXT_MARK}" in user
+
+
+VOICE_MARK = "QZXVOICEMARK"
+
+
+@pytest.mark.parametrize("name", ["claude", "codex", "gemini", "opencode"])
+def test_cli_argv_never_carries_the_voice_note(name, tmp_path):
+    """"Your voice" is the user's own words: on stdin in <glance_voice>, never in argv
+    (where a CLI backend may put the system prompt)."""
+    from dataclasses import replace
+
+    log = tmp_path / "fake.log"
+    rw = _make(name, log, "rewrite")
+    try:
+        list(rw.rewrite(f"hello {TEXT_MARK} there", "friendlier",
+                        replace(CTX, voice=f"short {VOICE_MARK} sentences")))
+    finally:
+        getattr(rw, "stop", lambda: None)()
+    recs = [json.loads(x) for x in log.read_text().splitlines()]
+    assert recs
+    for r in recs:
+        assert VOICE_MARK not in " ".join(r["argv"])
+    stdins = [r["stdin"] for r in recs if r.get("stdin")]
+    assert any(f"<glance_voice>\nshort {VOICE_MARK} sentences\n</glance_voice>" in s
+               for s in stdins)
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai"])
+def test_api_carries_the_voice_in_the_user_message_only(provider):
+    from dataclasses import replace
+
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return httpx.Response(200, content=b"")
+
+    keys = MemoryKeyStore()
+    keys.set(provider, "sk-test")
+    be = ApiBackend(keys, provider=provider, model="m-test" if provider == "openai" else "",
+                    client=httpx.Client(transport=httpx.MockTransport(handler)))
+    list(be.rewrite("hello there", "shorter", replace(CTX, voice=f"no {VOICE_MARK}")))
+    msgs = seen["body"]["messages"]
+    system = seen["body"].get("system") or next(m["content"] for m in msgs if m["role"] == "system")
+    user = next(m["content"] for m in msgs if m["role"] == "user")
+    assert VOICE_MARK not in json.dumps(system) and "<glance_voice>" in json.dumps(system)
+    assert f"no {VOICE_MARK}" in json.dumps(user)

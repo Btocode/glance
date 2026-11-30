@@ -27,8 +27,10 @@ from glance.config import (
     MODEL_NAME,
     SHOT_AI_IMAGES,
     SHOT_OCR,
+    VOICE_MAX_CHARS,
     Config,
     ConfigError,
+    MyTone,
     PrivacyCfg,
     _default_hotkeys,
     load_config,
@@ -78,7 +80,8 @@ def glance_version() -> str:
 
 @dataclass(frozen=True)
 class Field:
-    """One setting. `kind`: switch | choice | int | money | text | folder | model.
+    """One setting. `kind`: switch | choice | int | money | text | note | folder | model
+    (`note`: free text that may be left empty, which removes it).
     The UI hands `parse` what its control holds (a bool, a choice's value, or text)."""
 
     key: Key
@@ -141,6 +144,15 @@ FEATURE_FIELDS: dict[str, tuple[Field, ...]] = {
     ),
 }
 
+VOICE = Field(("style", "voice"), "Your voice", "note",
+              "A few words on how you write, added to every tone rewrite and drafted reply: "
+              "e.g. short, plain sentences; British spelling; no exclamation marks. Only "
+              "what you write here is used; Glance never learns from what you type.",
+              max_chars=VOICE_MAX_CHARS)
+VOICE_PLACEHOLDER = "e.g. short, plain sentences; British spelling"
+MY_TONES_HELP = ("Saved from “Rewrite as…” with “Save as a tone”; they show after the "
+                 "built-in tones.")
+
 COST_LIMIT = Field(("ai", "monthly_cost_limit_usd"), "Monthly cost limit (US$)", "money",
                    "AI calls stop for the month once the cost the AI reported reaches this. "
                    "Empty: no limit. Local grammar keeps working.")
@@ -187,6 +199,12 @@ def parse(f: Field, raw: Any) -> tuple[Any, str | None]:
             return None, None
         if not MODEL_NAME.fullmatch(text):
             return None, "Letters, digits and . _ : / @ + - only"
+        return text, None
+    if f.kind == "note":
+        if not text:
+            return None, None
+        if len(text) > f.max_chars:
+            return None, f"At most {f.max_chars} characters"
         return text, None
     if f.kind in ("text", "folder"):
         if not text:
@@ -389,6 +407,23 @@ class SettingsModel:
 
     def reset(self, key: Key) -> str | None:
         return self.write(key, None)
+
+    # -- saved tones -----------------------------------------------------------------
+    def my_tones(self) -> tuple[MyTone, ...]:
+        return self.cfg.my_tones
+
+    def delete_tone(self, name: str) -> str | None:
+        from glance.features.my_tones import delete_tone
+
+        try:
+            delete_tone(self.path, name)
+        except ConfigError as e:
+            return _reason(e)
+        except OSError as e:
+            return f"Could not write config.toml ({e.__class__.__name__})"
+        self.refresh()
+        self._on_written()
+        return None
 
     # -- features --------------------------------------------------------------------
     def features(self) -> tuple[tuple[Feature, bool, tuple[Field, ...]], ...]:

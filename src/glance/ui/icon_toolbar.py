@@ -7,7 +7,7 @@ is off, a hover menu got in the way of writing); it closes `CLOSE_MS` after the 
 left both the icon and the toolbar, or on Esc. A plain click on the icon is still the default
 check.
 
-    Check · Friendlier · Direct · Shorter · Professional · Rewrite… · ⋯
+    Check · Friendlier · Direct · Shorter · Professional · <a saved tone> · Rewrite… · ⋯
 
 Check runs the check (the strip with the corrections). A tone runs that one rewrite and shows
 it in the strip, the changes highlighted, for Alt+Enter to use; nothing is applied without it.
@@ -43,6 +43,9 @@ ACTION = "icon"
 DEFAULT_TONES = ("friendlier", "more_direct", "shorter", "professional", "formal",
                  "diplomatic")
 MAX_TONES = 6
+# The user's saved tones (`my:<name>`) after the built-in ones: this many take a slot of
+# their own; ⋯ (the Glance Assistant) has all of them.
+MAX_MY_TONES = 1
 # Short labels for the toolbar (the panel's chips keep their long ones).
 SHORT_LABELS = {"more_direct": "Direct", "add_structure": "Structure",
                 "sharpen_prompt": "Sharpen"}
@@ -74,8 +77,13 @@ SETUP = BarAction("setup", "Connect an AI…", None, "Set up an AI for tones and
 
 def tone_item(key: str, label: str | None = None) -> BarAction:
     from glance.backends.prompts import TONES
+    from glance.features.my_tones import PREFIX, is_key
     from glance.ui.look import tone_glyph
 
+    if is_key(key):  # a saved tone: its own name
+        shown = label or key[len(PREFIX):]
+        return BarAction(f"tone:{key}", shown, tone_glyph(key),
+                         f"Rewrite it with your tone “{shown}”: a preview in the strip")
     spec = TONES.get(key)
     shown = SHORT_LABELS.get(key) or label or (spec.label if spec else key)
     return BarAction(f"tone:{key}", shown, tone_glyph(key), f"Rewrite it {shown.lower()}: a preview in the strip")
@@ -88,16 +96,19 @@ def tone_key(item_key: str) -> str | None:
 
 def _tones(tones: tuple[str, ...]) -> tuple[str, ...]:
     from glance.backends.prompts import TONES
+    from glance.features.my_tones import is_key
 
     picked = tuple(t for t in tones if t in TONES and t != "custom")[:MAX_TONES]
-    return picked or DEFAULT_TONES
+    mine = tuple(dict.fromkeys(t for t in tones if is_key(t)))[:MAX_MY_TONES]
+    return (picked or DEFAULT_TONES) + mine
 
 
 def icon_toolbar(status: StatusView, check_chord: str = "", ai: str = "ok",
                  tones: tuple[str, ...] = ()) -> IconToolbar | None:
     """The toolbar for the icon in `status` (None: no icon, nothing to offer). `ai` is the AI
     state (ok | none | limit | off); `check_chord` the check shortcut as shown to the user;
-    `tones` the focused field's audience profile tones (the defaults when empty)."""
+    `tones` the focused field's audience profile tones (the defaults when empty), then any
+    saved tones (`my:<name>`: the first `MAX_MY_TONES` get a slot, ⋯ has the rest)."""
     state, message = status.state, status.message
     hint = check_chord or None
     if state is StatusState.HIDDEN:

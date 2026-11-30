@@ -168,8 +168,10 @@ def build_ai(controller: Any, clock: Any, cfg: Callable[[], Any],
              overlay: Any, detector: Any, backends: dict[str, Any],
              speculative: dict[str, Any], usage_file: Path, overrides: Any,
              on_battery: Callable[[], bool], on_profiles_error: Callable[[ConfigError], None],
-             on_status_changed: Callable[[str], None] | None = None) -> tuple[Any, Any]:
-    """The supervisor and the attached AiCoordinator. `cfg()` is the whole current Config.
+             on_status_changed: Callable[[str], None] | None = None,
+             save_tone: Callable[[str, str], Any] | None = None) -> tuple[Any, Any]:
+    """The supervisor and the attached AiCoordinator. `cfg()` is the whole current Config;
+    `save_tone(name, instruction)` keeps a "Rewrite as…" instruction (`features.my_tones`).
 
     `run_bg` must run its work off the main loop and never on the pool the grammar checks
     use: a rewrite can take 20 s. The supervisor reports status changes on whatever thread
@@ -213,7 +215,10 @@ def build_ai(controller: Any, clock: Any, cfg: Callable[[], Any],
         writeback=lambda s: cfg().app(s.wm_class).writeback,
         max_words=lambda: cfg().ai.max_words,
         correction=lambda: cfg().general.correction,
-        checker=lambda: cfg().general.checker)
+        checker=lambda: cfg().general.checker,
+        voice=lambda: cfg().style.voice,
+        saved_tones=lambda: cfg().my_tones,
+        save_tone=save_tone)
     holder.append(ai)
     ai.attach()
     return ai, supervisor
@@ -463,6 +468,7 @@ def main(argv: list[str] | None = None) -> int:
     from glance.daemon.power_dbus import on_battery
     from glance.daemon.session import SessionEvents
     from glance.daemon.supervisor import ChildSupervisor
+    from glance.features.my_tones import saver as tone_saver
     from glance.grammar.harper_native import make_client as make_grammar_client
     from glance.ipc import Conn, JsonLineServer
     from glance.session import GNOME_WAYLAND, session_kind
@@ -673,7 +679,8 @@ def main(argv: list[str] | None = None) -> int:
         controller, clock, current_config, run_ai, overlay, detector, backends,
         speculative, usage_path(), overrides, on_battery,
         lambda e: reporter.invalid(e, startup=True),
-        on_status_changed=lambda _status: setup.update_tray())
+        on_status_changed=lambda _status: setup.update_tray(),
+        save_tone=tone_saver(config_path, watcher.reload))
     setup = AiSetup(ai_supervisor, current_config, keys, run_ai, clock.post,
                     lambda **kw: OnboardingWindow(**kw), tray, update_config, config_path)
     usage_window: list[Any] = []

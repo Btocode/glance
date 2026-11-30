@@ -240,6 +240,28 @@ class ShotCfg:
     ai_images: str = "ask"
 
 
+VOICE_MAX_CHARS = 400  # `[style] voice`
+MY_TONES_MAX = 12  # `[[my_tone]]` tables read; the rest are ignored
+MY_TONE_NAME_CHARS = 24
+MY_TONE_INSTRUCTION_CHARS = 300  # as a typed "Rewrite as…" instruction (rewrite.CUSTOM_MAX_CHARS)
+
+
+@dataclass(frozen=True)
+class StyleCfg:
+    """`[style]`: what the user wrote in Settings about how they write ("Your voice"). It is
+    their own words, never learned from what they type; blank means no note."""
+
+    voice: str = ""
+
+
+@dataclass(frozen=True)
+class MyTone:
+    """One `[[my_tone]]`: a "Rewrite as…" instruction the user saved under a short name."""
+
+    name: str
+    instruction: str
+
+
 @dataclass(frozen=True)
 class Config:
     general: GeneralCfg = field(default_factory=GeneralCfg)
@@ -250,6 +272,8 @@ class Config:
     ai: AiCfg = field(default_factory=AiCfg)
     selection: SelectionCfg = field(default_factory=SelectionCfg)
     shot: ShotCfg = field(default_factory=ShotCfg)
+    style: StyleCfg = field(default_factory=StyleCfg)
+    my_tones: tuple[MyTone, ...] = ()
     raw: dict[str, Any] = field(default_factory=dict)
 
     def app(self, wm_class: str) -> AppCfg:
@@ -318,7 +342,7 @@ def _parse(data: dict[str, Any]) -> Config:
         raise ConfigError("apps", "expected a table")
     apps = {k.casefold(): _build(AppCfg, v, f"apps.{k}", APP_DEFAULTS.get(k.casefold()))
             for k, v in apps_raw.items()}
-    known = {"general", "privacy", "apps", "ui", "ai", "selection", "shot"}  # `raw` keeps [backend] too (Plan 1 contract)
+    known = {"general", "privacy", "apps", "ui", "ai", "selection", "shot", "style", "my_tone"}  # `raw` keeps [backend] too (Plan 1 contract)
     backend = _build(BackendCfg, data.get("backend", {}), "backend")
     for model_name, model in backend.models.items():
         if not MODEL_NAME.fullmatch(model):
@@ -366,6 +390,10 @@ def _parse(data: dict[str, Any]) -> Config:
         if getattr(shot, key) not in allowed:
             log_event("config_value_ignored", key=f"shot.{key}")
             shot = dataclasses.replace(shot, **{key: getattr(ShotCfg, key)})
+    style = _build(StyleCfg, data.get("style", {}), "style")
+    if len(style.voice) > VOICE_MAX_CHARS:
+        log_event("config_value_ignored", key="style.voice")
+        style = StyleCfg()
     return Config(
         general=general,
         privacy=_build(PrivacyCfg, data.get("privacy", {}), "privacy"),
@@ -375,8 +403,34 @@ def _parse(data: dict[str, Any]) -> Config:
         ai=ai,
         selection=selection,
         shot=shot,
+        style=style,
+        my_tones=_my_tones(data.get("my_tone", [])),
         raw={k: v for k, v in data.items() if k not in known},
     )
+
+
+def _my_tones(raw: Any) -> tuple[MyTone, ...]:
+    """`[[my_tone]]` tables: a broken one is skipped (a line names the key, never the text),
+    a repeated name keeps the first."""
+    if not isinstance(raw, list):
+        log_event("config_value_ignored", key="my_tone")
+        return ()
+    out: list[MyTone] = []
+    seen: set[str] = set()
+    for t in raw:
+        name = t.get("name") if isinstance(t, dict) else None
+        instruction = t.get("instruction") if isinstance(t, dict) else None
+        if not (isinstance(name, str) and isinstance(instruction, str)):
+            log_event("config_value_ignored", key="my_tone")
+            continue
+        name, instruction = " ".join(name.split()), instruction.strip()
+        if (not name or not instruction or len(name) > MY_TONE_NAME_CHARS
+                or len(instruction) > MY_TONE_INSTRUCTION_CHARS or name.casefold() in seen):
+            log_event("config_value_ignored", key="my_tone")
+            continue
+        seen.add(name.casefold())
+        out.append(MyTone(name, instruction))
+    return tuple(out[:MY_TONES_MAX])
 
 
 def load_config(path: Path) -> Config:
@@ -406,7 +460,7 @@ def update_config(path: Path, dotted_key: str | tuple[str, ...], value: Any,
                   check: Callable[[str], Any] | None = None) -> None:
     """Set one key (e.g. `backend.choice`) keeping the user's comments and layout.
 
-    `None` removes the key. The file and its directory are created when missing; the write is
+    `None` removes the key; a non-empty list of dicts is written as `[[key]]` tables. The file and its directory are created when missing; the write is
     an atomic replace. A file that is not valid TOML is left untouched (ConfigError).
     `dotted_key` may be the parts themselves (a window class such as `org.gnome.gedit` has
     dots of its own). `check(new_text)` runs before anything is written: when it raises
@@ -436,6 +490,14 @@ def update_config(path: Path, dotted_key: str | tuple[str, ...], value: Any,
         if leaf not in table:
             return
         del table[leaf]
+    elif isinstance(value, (list, tuple)) and value and all(isinstance(v, dict) for v in value):
+        aot = tomlkit.aot()  # `[[leaf]]` tables, not an inline array
+        for row in value:
+            t = tomlkit.table()
+            t.update(row)
+            aot.append(t)
+        t.add(tomlkit.nl())  # a blank line before whatever follows
+        table[leaf] = aot
     else:
         table[leaf] = list(value) if isinstance(value, tuple) else value
     text = tomlkit.dumps(doc)

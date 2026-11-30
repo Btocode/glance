@@ -41,7 +41,7 @@ FIX = BarAction("fix", "Fix grammar", "check")
 REWRITE = BarAction("rewrite", "Rewrite…", "pen")
 REPLY = BarAction("reply", "Reply…", "reply")
 COPY = BarAction("copy", "Copy", "copy")
-MORE = BarAction("more", "⋯", None, "More: translate to another language, tones")
+MORE = BarAction("more", "⋯", None, "More: reply, translate to another language, tones")
 TRANSLATE_TO = BarAction("translate_to", "Translate to…", "globe")
 
 # Actions that read the selection and need an AI (Fix grammar tries the local checker first).
@@ -72,14 +72,17 @@ def mark_view() -> SelectionBarView:
 
 def bar_view(translate_to: str, tones: tuple[tuple[str, str], ...] = (),
              more_open: bool = False, hint: str | None = None) -> SelectionBarView:
-    """The action bar. `tones` are (key, label) of the audience's tone chips, offered under
-    `⋯` as one-click rewrites."""
+    """The action bar. `⋯` opens a second row: "Translate to…", "Reply…" (a drafted reply
+    to the selected message, with an optional hint of what to say), then `tones`, the
+    (key, label) of the audience's tone chips and the user's saved tones (`my:<name>`), as
+    one-click rewrites. "Reply…" is not in the main row: the user asked for a short one."""
     actions = (EXPLAIN, SUMMARIZE, translate(translate_to), COPY, MORE)
     more: tuple[BarAction, ...] = ()
     if more_open:
         from glance.ui.look import tone_glyph
 
-        more = (TRANSLATE_TO, *(BarAction(f"tone:{k}", label, tone_glyph(k)) for k, label in tones))
+        more = (TRANSLATE_TO, REPLY,
+                *(BarAction(f"tone:{k}", label, tone_glyph(k)) for k, label in tones))
     return SelectionBarView("bar", actions, more, translate_to, hint)
 
 

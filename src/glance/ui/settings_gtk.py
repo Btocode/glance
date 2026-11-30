@@ -346,8 +346,9 @@ class SettingsWindow:
         elif f.kind == "choice":
             self._segmented(f.choices, shown, lambda v: m.set(f, v), row)
         else:
-            chars = {"int": 7, "money": 9, "folder": 24, "model": 18}.get(f.kind, 16)
-            placeholder = {"money": "No limit", "model": "Default"}.get(f.kind, "")
+            chars = {"int": 7, "money": 9, "folder": 24, "model": 18, "note": 34}.get(f.kind, 16)
+            placeholder = {"money": "No limit", "model": "Default",
+                           "note": sm.VOICE_PLACEHOLDER}.get(f.kind, "")
             entry = self._entry(shown, lambda text: m.set(f, text), row, chars, placeholder)
             if f.kind == "folder":
                 self._folder_button(entry, row)
@@ -462,12 +463,26 @@ class SettingsWindow:
                 tail.set_sensitive(bool(ready))
             same.add_widget(tail)
         self._api_group(page)
+        self._writing_group(page)
         group = self._group(page, "Spending")
         self._field(group, sm.COST_LIMIT)
         summary = sm.usage_summary(self._usage)
         row = self._row(group, "AI usage", "\n".join(
             x for x in (summary.today, summary.month, summary.limit) if x))
         row.add(self._button("Details…", self._details))
+
+    def _writing_group(self, page: Gtk.Box) -> None:
+        """"Your writing": the voice note, and the saved tones with Remove."""
+        m = self.model
+        group = self._group(page, "Your writing")
+        self._field(group, sm.VOICE)
+        tones = m.my_tones()
+        if not tones:
+            self._row(group, "Saved tones", sm.MY_TONES_HELP + " None yet.")
+        for tone in tones:
+            row = self._row(group, tone.name, tone.instruction)
+            row.add(self._link("Remove", lambda n=tone.name, r=row: self._after(
+                m.delete_tone(n), r)))
 
     def _api_group(self, page: Gtk.Box) -> None:
         m = self.model
