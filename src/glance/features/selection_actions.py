@@ -177,6 +177,10 @@ class SelectionActions:
             log_event("selection_skipped", reason="typing")
             decisions.record("selection", "skipped", "typing")
             return
+        if length == 0:  # a click, not a drag (the X11 watcher's CLICK): nothing selected
+            log_event("selection_skipped", reason="click")
+            decisions.record("selection", "skipped", "click")
+            return
         if length is not None and length < 2 * cfg.selection.min_words - 1:
             log_event("selection_skipped", reason="short")
             decisions.record("selection", "skipped", "short")

@@ -9,6 +9,14 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 
 ## [Unreleased]
 
+### Fixed
+- The selection mark no longer shows up after a mere click (some apps take the selection
+  on a click, e.g. an address bar selecting all of itself) or a double-clicked single word
+  on X11: it needs text dragged over, or a triple-clicked line. A double-click counts as one
+  word, so `[selection] min_words = 1` (Settings ▸ Features ▸ Smallest selection) brings it
+  back. Only the mouse gesture decides; nothing is read. `glance doctor --last` says
+  "that was a click, not a selection".
+
 ## [0.6.0] - 2026-11-30
 
 ### Added

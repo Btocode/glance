@@ -239,8 +239,13 @@ class _Q:
 
 
 class _Root:
+    at: tuple[int, int] | None = None  # where the pointer is (None: _Q's 120, 80)
+
     def query_pointer(self):
-        return _Q()
+        q = _Q()
+        if self.at is not None:
+            q.root_x, q.root_y = self.at
+        return q
 
 
 def _xwatch():
@@ -251,7 +256,8 @@ def _xwatch():
     w = XlibSelectionWatch(clock.call_later, clock.now)
     w._d, w._root, w._xi = object(), _Root(), 131
     out = []
-    w._on_settled = lambda x, y: out.append(("settled", x, y))
+    w._on_settled = lambda x, y, length=None: out.append(
+        ("settled", x, y) if length is None else ("settled", x, y, length))
     w._on_cleared = lambda: out.append(("cleared",))
     w._on_input = lambda kind, x, y: out.append(("input", kind))
     return w, clock, out
@@ -268,7 +274,9 @@ def test_xwatch_settles_when_the_release_was_never_reported():
     from Xlib.ext import xinput
 
     w, clock, out = _xwatch()
+    w._root.at = (20, 80)  # pressed here, dragged to _Q's 120, 80
     w._raw(xinput.RawButtonPress, _raw(1))
+    w._root.at = None
     w._owner_changed(0x400001)
     clock.advance(1000)
     assert out == []  # still down, by the server too
@@ -284,7 +292,9 @@ def test_xwatch_mouse_selection_settles_after_release():
     from Xlib.ext import xinput
 
     w, clock, out = _xwatch()
+    w._root.at = (20, 80)  # pressed here, dragged to _Q's 120, 80
     w._raw(xinput.RawButtonPress, _raw(1))
+    w._root.at = None
     w._owner_changed(0x400001)
     clock.advance(1000)
     assert out == []  # the button is still held
@@ -293,6 +303,56 @@ def test_xwatch_mouse_selection_settles_after_release():
     assert out == []
     clock.advance(200)
     assert out == [("settled", 120, 80)]
+
+
+def _gesture(w, clock, presses, release_at):
+    """Left-button presses at the given points (a double/triple click: several), the
+    selection taken, then the button let go at `release_at`."""
+    from Xlib.ext import xinput
+
+    for i, xy in enumerate(presses):
+        w._root.at = xy
+        w._raw(xinput.RawButtonPress, _raw(1))
+        if i < len(presses) - 1:
+            w._raw(xinput.RawButtonRelease, _raw(1))
+            clock.advance(120)
+    w._owner_changed(0x400001)
+    w._root.at = release_at
+    w._raw(xinput.RawButtonRelease, _raw(1))
+    _Q.mask = 0
+    try:
+        clock.advance(sb.SETTLE_MS + 200)
+    finally:
+        _Q.mask = 1 << 8
+
+
+@pytest.mark.parametrize("presses,release,expected", [
+    ([(100, 80)], (300, 80), ("settled", 300, 80)),                 # a drag: a selection
+    ([(100, 80)], (104, 82), ("settled", 104, 82, 0)),              # a click: not one
+    ([(100, 80), (101, 80)], (101, 80), ("settled", 101, 80, 1)),   # double-click: a word
+    ([(100, 80)] * 3, (100, 80), ("settled", 100, 80)),             # triple-click: a line
+    ([(100, 80), (100, 80)], (400, 120), ("settled", 400, 120)),    # word-wise drag
+])
+def test_xwatch_tells_a_click_and_a_word_from_a_selection(presses, release, expected):
+    w, clock, out = _xwatch()
+    _gesture(w, clock, presses, release)
+    assert out == [expected]
+
+
+def test_xwatch_clicks_far_apart_are_not_a_double_click():
+    w, clock, out = _xwatch()
+    _gesture(w, clock, [(100, 80), (400, 300)], (400, 300))
+    assert out == [("settled", 400, 300, 0)]
+
+
+def test_a_click_or_one_word_shows_no_mark(b):
+    b.select()
+    b.settle(length=0)  # a click: some apps take the selection on one
+    assert b.overlay.selmark is None
+    b.settle(length=1)  # a double-clicked word, with min_words = 2
+    assert b.overlay.selmark is None
+    b.settle()  # a drag
+    assert b.overlay.selmark is not None
 
 
 def test_xwatch_keyboard_selection_and_owner_gone_clear():

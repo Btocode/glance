@@ -9,7 +9,10 @@ What it listens to, on an X connection of its own, from the main loop:
     button is held, and when it was let go. A selection made with the mouse settles
     `SETTLE_MS` after the button is up and the owner stopped changing; a selection made with
     the keyboard (Shift+arrows, Ctrl+A: the user is typing in that field) never shows the
-    mark.
+    mark. Nor does a mere click (some apps take the selection on a click: an address bar
+    selecting all of itself): the pointer must have been dragged `DRAG_MIN_PX`, or the
+    text triple-clicked. A double-click selects one word: it is reported as such, so
+    `[selection] min_words` decides. The gesture alone says this; nothing is read.
   * While the mark is up (`arm(True)`) only: raw key presses, scroll-wheel buttons, clicks
     and the active window changing (`_NET_ACTIVE_WINDOW`), each reported as a kind (`key`,
     `scroll`, `click`, `focus`) without its content, so the mark hides. Keys are not listened
@@ -30,6 +33,10 @@ from glance.ui.selection_bar import SETTLE_MS
 
 POLL_MS = 80          # while the button is held: is it up yet
 RECENT_RELEASE_S = 0.6  # an owner change this soon after a release is the mouse's
+DRAG_MIN_PX = 12      # a press and release closer than this is a click, not a drag
+MULTI_CLICK_S = 0.5   # presses this close in time (and place) are one double/triple click
+MULTI_CLICK_PX = 6
+CLICK, WORD = 0, 1    # `length` for a mere click (never a mark) and a double-clicked word
 _SCROLL = frozenset({4, 5, 6, 7})
 _BUTTONS = xinput.RawButtonPressMask | xinput.RawButtonReleaseMask
 
@@ -46,7 +53,10 @@ class XlibSelectionWatch:
         self._released_at = -1e9
         self._changed_at = 0.0
         self._settling: Any = None
-        self._on_settled: Callable[[int, int], None] = lambda x, y: None
+        self._press: tuple[int, int] | None = None  # where the left button went down
+        self._press_at = -1e9
+        self._clicks = 0  # 1, 2 (double-click), 3 (triple-click) ...
+        self._on_settled: Callable[..., None] = lambda x, y, length=None: None
         self._on_cleared: Callable[[], None] = lambda: None
         self._on_input: Callable[[str, int, int], None] = lambda kind, x, y: None
 
@@ -162,6 +172,7 @@ class XlibSelectionWatch:
                     self._input("scroll")
             elif detail == 1:
                 self._held = True
+                self._pressed()
                 if self._armed:
                     self._input("click")
         elif evtype == xinput.RawButtonRelease and detail == 1:
@@ -202,7 +213,34 @@ class XlibSelectionWatch:
             x, y = int(q.root_x), int(q.root_y)
         except error.XError:
             return
-        self._on_settled(x, y)
+        length = self._gesture_length(x, y)
+        if length is None:
+            self._on_settled(x, y)
+        else:
+            self._on_settled(x, y, length)
+
+    def _pressed(self) -> None:
+        """The left button went down: where, and is it the 2nd or 3rd click of a series."""
+        now = self._now()
+        try:
+            q = self._root.query_pointer()
+            xy = (int(q.root_x), int(q.root_y))
+        except error.XError:
+            xy = None
+        near = (xy is not None and self._press is not None
+                and abs(xy[0] - self._press[0]) <= MULTI_CLICK_PX
+                and abs(xy[1] - self._press[1]) <= MULTI_CLICK_PX)
+        self._clicks = self._clicks + 1 if near and now - self._press_at <= MULTI_CLICK_S else 1
+        self._press, self._press_at = xy, now
+
+    def _gesture_length(self, x: int, y: int) -> int | None:
+        """What the gesture says of the selection's size: None (a drag or a triple-click:
+        a real selection), WORD (a double-click) or CLICK (no drag: not a selection)."""
+        if self._press is None or self._clicks >= 3:
+            return None
+        if max(abs(x - self._press[0]), abs(y - self._press[1])) >= DRAG_MIN_PX:
+            return None
+        return WORD if self._clicks == 2 else CLICK
 
     def _button_down(self) -> bool:
         try:

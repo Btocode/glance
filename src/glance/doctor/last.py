@@ -91,6 +91,8 @@ _BY_FEATURE: dict[str, dict[str, tuple[str, str | None]]] = {
                        "close the panel (Esc) and select again"),
         "typing": ("you were typing just before the selection, so the mark stayed away",
                    "pause for a moment, then select again"),
+        "click": ("that was a click, not a selection",
+                  "drag over the text, or triple-click a line"),
         "short": ("the selection was too short", ("select a few more words, or lower "
                   "[selection] min_words")),
         "other_window": ("the selection belongs to another window, not the active one",
