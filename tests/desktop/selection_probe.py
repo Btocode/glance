@@ -10,6 +10,7 @@ selection, an answer still being written, and the text a Glance Shot read.
 """
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -140,6 +141,8 @@ def main() -> int:
         y0 = max(0, min(r[1] for r in rects) - pad)
         x1 = min(1280, max(r[0] + r[2] for r in rects) + pad)
         y1 = min(800, max(r[1] + r[3] for r in rects) + pad)
+        if os.environ.get("GLANCE_SHOTS_FULL"):  # the whole screen (cropped afterwards)
+            x0, y0, x1, y1 = 0, 0, 1280, 800
         pix = Gdk.pixbuf_get_from_window(Gdk.get_default_root_window(), x0, y0, x1 - x0,
                                          y1 - y0)
         pix.savev(str(Path(args.shots) / f"{name}.png"), "png", [], [])

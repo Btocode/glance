@@ -154,3 +154,15 @@ def test_readme_demo_gif_is_there_and_small():
     assert gif.read_bytes()[:6] in (b"GIF89a", b"GIF87a")
     assert gif.stat().st_size < 3_000_000
     assert "docs/assets/demo.gif" in (REPO / "README.md").read_text()
+
+
+def test_readme_overview_is_there_and_light_enough():
+    gif = REPO / "docs/assets/overview.gif"
+    assert gif.read_bytes()[:6] in (b"GIF89a", b"GIF87a")
+    assert gif.stat().st_size < 6_000_000  # the README's hero: it must load quickly
+    readme = (REPO / "README.md").read_text()
+    assert "docs/assets/overview.gif" in readme and "docs/assets/overview.mp4" in readme
+    for name in ("strip", "toolbar", "panel", "selection", "tell", "shot"):
+        for theme in ("light", "dark"):
+            assert (REPO / f"docs/assets/screenshots/{name}-{theme}.png").exists()
+            assert f"docs/assets/screenshots/{name}-{theme}.png" in readme

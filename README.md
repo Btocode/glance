@@ -2,48 +2,31 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/glance-logo-on-dark.png">
-  <img alt="Glance — writing assistant" src="docs/assets/brand/glance-logo-on-light.png" width="360">
+  <img alt="Glance" src="docs/assets/brand/glance-logo-on-light.png" width="320">
 </picture>
 
-**A writing assistant for your whole desktop: Linux (X11 and GNOME Wayland) and macOS.**<br>
-Fix spelling and grammar in any app. Offline, no AI needed.
+### Write better in every app.
 
+Grammar, tone, translation and answers, right where you type.<br>
+Open source, private by design, for Linux and macOS.
+
+[![Release](https://img.shields.io/github/v/release/Btocode/glance?color=0B7A52&label=release)](https://github.com/Btocode/glance/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0B7A52)](LICENSE)
 [![Platform: Linux and macOS](https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS-0B7A52?logo=linux&logoColor=white)](#install)
 [![Python 3.10 to 3.14](https://img.shields.io/badge/python-3.10%20%E2%80%93%203.14-0B7A52?logo=python&logoColor=white)](pyproject.toml)
-[![Status: alpha](https://img.shields.io/badge/status-alpha-d9822b)](#status-and-known-limits)
+[![Status: alpha](https://img.shields.io/badge/status-alpha-d9822b)](#more)
+
+[**Install**](#install) · [**Features**](#features) · [**Shortcuts**](#shortcuts) · [**Privacy**](#privacy) · [**Changelog**](CHANGELOG.md)
 
 <br>
 
-Type, press Super+Alt+G, then Alt+Enter. Or select text and click Explain.
+<img alt="Glance overview: fixes as you type, one-click tones, the Glance Assistant, autocomplete, actions on selected text, answers and translation beside the text, Tell Glance, Glance Shot, AI choices and privacy settings, then the one-line install." src="docs/assets/overview.gif" width="900">
 
-<img alt="Demo: a message is typed with mistakes, the Glance icon counts 6 fixes, Super+Alt+G shows the corrected sentence in a strip under the field, Alt+Enter puts it in; then a paragraph is selected, the Glance mark opens its action bar and Explain answers in a panel." src="docs/assets/demo.gif" width="800">
+<sub>[Watch it in HD (MP4, 44 s)](docs/assets/overview.mp4)</sub>
 
 </div>
 
-## A one-minute tour
-
-Every feature in this version, one screen at a time: the mark while you type, the Assistant
-and its tones, the right-click toolbar, autocomplete, selected text (Explain, Summarize,
-Translate), Glance Shot (Text, Explain, Ask, Mark) and Settings.
-
-<div align="center">
-<img alt="Glance overview: the mark beside a text field and its states, the fix strip, the Assistant panel with tones, the right-click toolbar, autocomplete, the selection mark and its Explain, Summarize, Translate and Copy bar, an answer and the language choices, Glance Shot's region picker, toolbar, Text, Explain, Ask and Mark, and the Settings window." src="docs/assets/overview.gif" width="800">
-
-[Watch it as a video (MP4, 56 s)](docs/assets/overview.mp4)
-</div>
-
-## What it does
-
-- **Fixes spelling and grammar in any app.** Chat, mail in the browser, editors, terminals. Grammar runs on your computer.
-- **Changes the tone.** Friendlier, more direct, shorter, professional, formal, diplomatic, or "Rewrite as…" in your own words, which you can save as a tone of your own (needs an AI).
-- **Tell Glance.** Press <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> and type what you want: "formal", "translate to Spanish", "reply politely declining".
-- **Works on selected text.** Select text anywhere, then Explain, Summarize, Translate or Copy it; ⋯ drafts a reply.
-- **Sounds like you.** Write a short note on how you write ("Your voice" in Settings) and every rewrite follows it.
-- **Many languages.** Spanish, Bangla, German, Arabic, Hindi, Chinese and more are checked in their own language by the AI.
-- **Glance Shot.** Pick a screen region, then copy it, save it, pull the text out of it, or ask the AI to explain it.
-- **Your AI, or none.** Use the `claude`, `codex`, `gemini` or `opencode` you already signed in to, an API key, or a local model through Ollama or LM Studio that keeps everything on your computer. Grammar works offline without any.
-- **Private by design.** Text goes to an AI only if you connect one, and secrets are removed first.
+<br>
 
 ## Install
 
@@ -51,61 +34,178 @@ Translate), Glance Shot (Text, Explain, Ask, Mark) and Settings.
 curl -fsSL https://raw.githubusercontent.com/Btocode/glance/main/install.sh | bash
 ```
 
-Works on Linux (x86_64) and macOS 13 or later (Apple silicon and Intel). On Linux you need X11, or GNOME Shell 46 to 50 on Wayland. KDE, Sway and other Wayland desktops are not supported yet.
+Linux (x86_64, X11 or GNOME Shell 46 to 50 on Wayland) and macOS 13 or later (Apple silicon and Intel). No `sudo`, and it starts by itself at login. KDE, Sway and other Wayland desktops are not supported yet.
 
-**One-time setup after installing:**
-
-| Your system | What to do |
+| Your system | One-time setup |
 | --- | --- |
 | Linux, X11 | Nothing. If `glance doctor` asks you to restart Chrome, Slack or similar, do it. |
 | Linux, GNOME Wayland | Log out and back in once, so GNOME loads Glance's extension. |
-| macOS | When macOS asks, switch on Accessibility for `python3.12` (System Settings → Privacy & Security → Accessibility). Screen Recording is needed only for Glance Shot. |
+| macOS | When asked, switch on Accessibility for `python3.12` (System Settings → Privacy & Security). Screen Recording is only for Glance Shot. |
 
-### Connect an AI
+On first start, Glance shows a short tour. The tray's **How to use Glance…** opens it again.
 
-Optional. Grammar fixes work without it. Tones, rewrites, Explain and Translate need one.
+### Connect an AI (optional)
 
-1. Log in with the tool you like: `claude`, `codex login`, `gemini`, or `opencode auth login`. Or store an API key with `glance backend set-key`.
-2. Glance picks a connected one automatically. Check with `glance backend list`, switch with `glance backend use NAME`, try with `glance backend test`.
+Spelling and grammar work offline with no AI. Tones, rewrites, Explain, Translate and Tell Glance need one, and Glance uses the one you already have:
 
-Claude is the best tested. Codex, Gemini and OpenCode are experimental.
+| You have | Do this |
+| --- | --- |
+| Claude Code, Codex, Gemini CLI or OpenCode | Sign in as usual (`claude`, `codex login`, `gemini`, `opencode auth login`). Glance finds it. |
+| An API key (Anthropic or OpenAI-compatible) | `glance backend set-key` |
+| Nothing, and you want it fully offline | Install [Ollama](https://ollama.com), `ollama pull llama3.2`, then `glance backend use local`. Your text never leaves the computer. [More](docs/local-ai.md) |
 
-**Fully offline:** install [Ollama](https://ollama.com), run `ollama pull llama3.2`, then `glance backend use local`. No key, and your text never leaves the computer. See [docs/local-ai.md](docs/local-ai.md).
+`glance backend list` shows what Glance found, `glance backend use NAME` switches, `glance backend test` tries one. Claude is the best tested; Codex, Gemini and OpenCode are experimental.
 
-## How to use
+## Features
 
-1. Type in any text field. A small Glance icon appears at the end of the line.
-2. Press <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd> (⌃⌥G on a Mac) to check. The corrected text shows in a strip under the field.
-3. Press <kbd>Alt</kbd>+<kbd>Enter</kbd> to put it in. One <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it. Plain <kbd>Enter</kbd> is never taken.
-4. Rest the pointer on the icon, or right-click it, for tones (Friendlier, Direct, Shorter, Professional, Formal, Diplomatic) and "Rewrite…".
-5. Select text in any app and click the Glance mark that appears: Explain, Translate and more.
-6. Or press <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> (⌃⌥T) and tell Glance what to do with the selection or the field.
-7. Press <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> (⌃⌥C) for Glance Shot.
-8. Tray or menu bar icon → **Features** switches things on and off, including checking as you type and **Fluent corrections** (the suggestion may reword a sentence a little to make it grammatical, keeping your meaning, names and code; the strip then says "Fluent").
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Fixes as you type, in any app**<br>
+<sub>Chat, mail in the browser, editors. Spelling and grammar run on your computer. <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd> checks, <kbd>Alt</kbd>+<kbd>Enter</kbd> puts the fix in, one undo takes it out.</sub>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/strip-dark.png">
-  <img alt="The suggestion strip under the field: the Glance mark, the corrected sentence with the fixes in green, an Alt+Enter chip and a ⋯ button." src="docs/assets/screenshots/strip-light.png" width="600">
+  <img alt="The suggestion strip under a text field, the fixes in green, an Alt+Enter chip." src="docs/assets/screenshots/strip-light.png">
 </picture>
 
-### Shortcuts
+</td>
+<td width="50%" valign="top">
+
+**Change the tone in one click**<br>
+<sub>Right-click the Glance icon: Friendlier, Direct, Shorter, Professional, Formal, Diplomatic, or "Rewrite…" in your own words. Save the ones you like as your own tones.</sub>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/toolbar-dark.png">
+  <img alt="The icon's toolbar: Check, Friendlier, Direct, Shorter, Professional, Formal, Diplomatic, Rewrite…" src="docs/assets/screenshots/toolbar-light.png">
+</picture>
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**See every rewrite before you use it**<br>
+<sub>The Glance Assistant (<kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>) shows the fixes and each tone's rewrite side by side.</sub>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/panel-dark.png">
+  <img alt="The Glance Assistant: the suggested text, Apply, four tone cards with previews and Rewrite as…" src="docs/assets/screenshots/panel-light.png">
+</picture>
+
+</td>
+<td valign="top">
+
+**Works on any text you select**<br>
+<sub>Let go of the mouse and the Glance mark appears: Explain, Summarize, Translate, Copy. ⋯ drafts a reply or changes the tone.</sub>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/selection-dark.png">
+  <img alt="A selected sentence and Glance's explanation in a panel under it." src="docs/assets/screenshots/selection-light.png">
+</picture>
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Just tell Glance**<br>
+<sub><kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>, then type what you want: "formal", "translate to Spanish", "reply politely declining". It works on the selection or the field you're in.</sub>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/tell-dark.png">
+  <img alt="The Tell Glance box with suggestions: Formal, Diplomatic, Shorter, Fix grammar, Explain, Translate…" src="docs/assets/screenshots/tell-light.png" width="420">
+</picture>
+
+</td>
+<td valign="top">
+
+**Glance Shot: ask about anything on screen**<br>
+<sub><kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>, pick a region: copy its text, explain it, translate it, ask a question, or mark it up before you share.</sub>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/shot-dark.png">
+  <img alt="A screenshot of an error with Glance Shot's toolbar and the AI's explanation under it." src="docs/assets/screenshots/shot-light.png">
+</picture>
+
+</td>
+</tr>
+</table>
+
+**And more:**
+
+- **Sounds like you.** Write a short note on how you write (Settings ▸ AI ▸ Your voice, or `glance voice set …`) and every rewrite follows it.
+- **Many languages.** Spanish, Bangla, German, French, Arabic, Hindi, Chinese, Japanese and more are checked in their own language, never translated.
+- **Autocomplete when you want it.** <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd> suggests the rest of the sentence as ghost text; <kbd>Tab</kbd> takes it.
+- **Explains itself.** If the icon or the mark doesn't show up somewhere, `glance doctor --last` says why and what to do.
+
+<details>
+<summary><b>See the typing flow in action</b></summary>
+
+<br>
+
+<img alt="Demo: a message is typed with mistakes, the Glance icon counts 6 fixes, Super+Alt+G shows the corrected sentence in a strip under the field, Alt+Enter puts it in; then a paragraph is selected, the Glance mark opens its action bar and Explain answers in a panel." src="docs/assets/demo.gif" width="800">
+
+</details>
+
+## Shortcuts
 
 | Linux | macOS | What it does |
 | --- | --- | --- |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd> | ⌃⌥G | Check the field now |
 | <kbd>Alt</kbd>+<kbd>Enter</kbd> | ⌥⏎ | Use the suggestion (or the tone you picked) |
-| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> | ⌃⌥O | Open the panel: tones, "Rewrite as…", list of fixes |
+| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> | ⌃⌥T | Tell Glance what to do |
+| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> | ⌃⌥A | Act on the selected text |
+| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> | ⌃⌥C | Glance Shot (Enter: whole screen, Space: a window, Esc: cancel) |
+| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> | ⌃⌥O | Open the Glance Assistant |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd> … <kbd>4</kbd> | ⌃⌥1 … ⌃⌥4 | Pick tone 1 to 4 |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> | ⌃⌥F | Fix all safe grammar |
+| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd> | ⌃⌥⏎ | Autocomplete (<kbd>Tab</kbd> takes it) |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>Z</kbd> | ⌃⌥Z | Undo the last Glance change |
-| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> | ⌃⌥A | Act on the selected text |
-| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> | ⌃⌥T | Tell Glance what to do (type it) |
-| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> | ⌃⌥C | Glance Shot (in the picker: Enter is the whole screen, Space the window, Esc cancels) |
-| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd> | ⌃⌥⏎ | Ask for a completion (shown as ghost text, <kbd>Tab</kbd> takes it) |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> | ⌃⌥P | Pause or resume |
 | <kbd>Esc</kbd> | Esc | Close the strip and the panel |
 
-The tray's **How to use Glance…** shows them as set on your computer. Change any in `[general.hotkeys]`. None clashes with a desktop shortcut; see [docs/shortcuts.md](docs/shortcuts.md).
+Plain <kbd>Enter</kbd> is never taken. Change any shortcut in Settings or `[general.hotkeys]`; none clashes with a desktop shortcut ([details](docs/shortcuts.md)). On GNOME, a shortcut of Super plus one key is refused, because GNOME's overview takes it.
+
+## Privacy
+
+- **Grammar runs on your computer** ([Harper](https://github.com/Automattic/harper)). Nothing goes to an AI until you connect one, or ever, with a local model.
+- **Secrets are removed first.** Keys, tokens, card numbers and private keys are redacted before any text reaches an AI.
+- **Some places are never read:** password fields, private browser windows, password managers, banking and sign-in pages, terminals.
+- **Your text is never stored or logged.** API keys live only in the system keyring (Keychain on macOS).
+- **One network call of its own:** once a day Glance asks github.com for the latest version (`check_updates = false` turns it off).
+
+Found a privacy problem? Report it privately: [SECURITY.md](SECURITY.md).
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `glance doctor` (`--fix`) | Check the setup and say what to do (`--fix` repairs what Glance owns) |
+| `glance doctor --last` | Why the icon or mark didn't show in the app you just used |
+| `glance start` · `pause [30m]` · `resume` | Start after Quit, pause, resume |
+| `glance settings` | Open the Settings window |
+| `glance backend list` · `use NAME` · `test` | See, pick and try an AI |
+| `glance voice set "…"` · `glance tones` | Your voice note; list or delete saved tones |
+| `glance rewrite --tone formal < draft.txt` | Rewrite text from the terminal |
+| `glance usage` | AI calls, tokens and cost per day |
+| `glance update` | Install the latest release (keeps your settings) |
+| `glance report` | A diagnostics file for a bug report (never your text) |
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Nothing happens | `glance doctor --fix` |
+| The icon or mark didn't show in an app | `glance doctor --last`, right after |
+| "Connect an AI" | Sign in to an AI (see [Connect an AI](#connect-an-ai-optional)). Grammar still works without one. |
+| No icon on GNOME Wayland | Log out and back in once. |
+| macOS: no icon or suggestions | Switch on Accessibility for `python3.12`, then `launchctl kickstart -k gui/$(id -u)/io.github.btocode.glance`. |
+| The first check is slow | The AI is starting up; later checks are faster. |
+| A shortcut does nothing | Another program may own it. `glance doctor` reports clashes. |
+
+Logs never contain your text: Linux `journalctl --user -u glance`, macOS `~/Library/Logs/Glance/glanced.log`. Reporting a bug? Attach the file `glance report` writes (read it first: it holds versions, doctor results and a filtered log, never your text, clipboard, window titles, keys or user name).
 
 ## Update and uninstall
 
@@ -114,29 +214,9 @@ glance update                                  # the latest release; keeps your 
 ~/.local/share/glance-src/uninstall.sh         # remove Glance (--keep-data keeps your dictionary)
 ```
 
-`glance update --check` only says whether a newer version exists ("Glance 0.4.0 → 0.5.0"). `glance update --main` follows the main branch instead of releases. Glance also checks once a day and adds "Update now" to the tray menu. `glance --version` shows the version; [CHANGELOG.md](CHANGELOG.md) lists what changed.
+Glance checks for updates once a day and adds **Update now** to the tray. `glance update --check` only says whether one exists ("Glance 0.5.0 → 0.6.0"); `glance update --main` follows the main branch. Packages for the AUR, Homebrew and Debian/Ubuntu are in [packaging/](packaging/README.md) (run `glance setup` once after installing one).
 
-Packages for the AUR, Homebrew and Debian/Ubuntu are in [packaging/](packaging/README.md). After installing one, run `glance setup` once, as yourself.
-
-Uninstall keeps `~/.config/glance/config.toml`. It leaves the accessibility setting on: on GNOME turn it off with `gsettings set org.gnome.desktop.interface toolkit-accessibility false`, on macOS remove the Accessibility entry in System Settings.
-
-## Troubleshooting
-
-Start with `glance doctor`. It checks everything and says what to do. `glance doctor --fix` repairs what Glance owns. `glance status` shows what Glance is doing (never your text). After Quit in the tray, `glance start` starts it again (it also starts by itself at login).
-
-| Problem | Fix |
-| --- | --- |
-| Nothing happens | Run `glance doctor --fix`. |
-| The icon or mark didn't show in an app | Run `glance doctor --last` right after: it says why, and what to do. |
-| "Connect an AI" | Log in to `claude` (or another AI, see above). Grammar still works. |
-| No icon on GNOME Wayland | Log out and back in once. |
-| macOS: no icon or suggestions | Switch on Accessibility for `python3.12`, then `launchctl kickstart -k gui/$(id -u)/io.github.btocode.glance`. |
-| The first check is slow | The AI is starting up. Later checks are faster. |
-| A shortcut does nothing | Another program may own it. `glance doctor` reports clashes. Change it in `[general.hotkeys]`. |
-
-Logs (they never contain your text): Linux `journalctl --user -u glance`, macOS `~/Library/Logs/Glance/glanced.log`.
-
-Reporting a bug? Run `glance report` and attach the file it writes. It holds versions, doctor results and a filtered log, and never your text, clipboard, window titles, keys or user name. Read it before you send it.
+Uninstall keeps `~/.config/glance/config.toml` and leaves the accessibility setting on: on GNOME turn it off with `gsettings set org.gnome.desktop.interface toolkit-accessibility false`, on macOS remove the Accessibility entry in System Settings.
 
 ## More
 
@@ -151,6 +231,7 @@ Change them in the Settings window: the tray's **Settings…** or `glance settin
 [general]
 check = "shortcut"            # or "typing": check as you type
 correction = "minimal"        # or "fluent": also reword a sentence a little to fix its grammar
+check_languages = "auto"      # or "english": check every text as English
 check_updates = true          # false: never look for a newer version
 
 [general.hotkeys]             # only the keys you set change
@@ -174,7 +255,15 @@ save_dir = "~/Pictures/Glance"
 ocr = "auto"                  # auto, ocrs, tesseract or off
 ai_images = "ask"             # ask, allow or never (Explain / Ask send the image to the AI)
 
+[style]
+voice = "Short, plain sentences. British spelling."  # "Your voice": every rewrite follows it
+
+[[my_tone]]                   # a saved "Rewrite as…" (Settings or "Save as a tone")
+name = "Firm but kind"
+instruction = "firm but polite, no apologies"
+
 [backend]
+local_url = ""                # a local OpenAI-compatible server (default: Ollama, then LM Studio)
 warm = false                  # no idle claude processes (default on: one for checks, one
                               # for rewrites, 130-195 MB each, stopped after 10 idle minutes)
 
@@ -184,7 +273,7 @@ capture = false               # stop automatic field capture in this app
 
 Change a model with `glance backend model NAME MODEL`. Defaults are each tool's fastest, cheapest model. To make Glance never read an app, add its window class to `privacy.app_denylist` (this replaces the built-in list of password managers and remote-desktop tools).
 
-**Other commands:** `glance pause [30m|2h]`, `glance resume`, `glance profile`, `glance features`, `glance rewrite --tone friendlier < draft.txt`, `glance usage`.
+**Other commands:** `glance profile` (the focused field's audience), `glance features` (list or switch features), `glance shot`, `glance tones delete NAME`, `glance voice clear`.
 
 **Claude Code Ctrl+G (Linux):** `glance wrapper install` adds a `claude()` function to `.zshrc` so Ctrl+G opens your prompt in Glance's editor. `glance wrapper uninstall` removes it.
 
@@ -193,7 +282,7 @@ Change a model with `glance backend model NAME MODEL`. Defaults are each tool's 
 </details>
 
 <details>
-<summary><b>Privacy</b></summary>
+<summary><b>Privacy, in detail</b></summary>
 
 <br>
 

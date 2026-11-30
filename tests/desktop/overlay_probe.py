@@ -11,6 +11,7 @@ the ghost text and the "Keyboard shortcuts" window.
 """
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -240,6 +241,8 @@ def main() -> int:
         y0 = max(0, min(r[1] for r in rects) - pad)
         x1 = min(1280, max(r[0] + r[2] for r in rects) + pad)
         y1 = min(800, max(r[1] + r[3] for r in rects) + pad)
+        if os.environ.get("GLANCE_SHOTS_FULL"):  # the whole screen (cropped afterwards)
+            x0, y0, x1, y1 = 0, 0, 1280, 800
         icon = overlay.status_window
         drawn = icon.get_visible() and not overlay._composited
         if drawn:
@@ -255,10 +258,13 @@ def main() -> int:
         if not drawn:
             pix.savev(path, "png", [], [])
             return
-        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, x1 - x0, y1 - y0)
+        # GDK_SCALE=2 (the README's sharp screenshots): the pixbuf is in device pixels
+        k = pix.get_width() / (x1 - x0)
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, pix.get_width(), pix.get_height())
         cr = cairo.Context(surface)
         Gdk.cairo_set_source_pixbuf(cr, pix, 0, 0)
         cr.paint()
+        cr.scale(k, k)
         cr.translate(ix - x0, iy - y0)
         cr.push_group()
         overlay._composited = True
@@ -395,7 +401,8 @@ def main() -> int:
             overlay.show_status(view, ANCHOR)
             pump(0.3)
             ix, iy, iw, ih = overlay.status_geometry()
-            xtest.fake_input(d, X.MotionNotify, x=ix + iw // 2, y=iy + ih // 2)
+            k = int(os.environ.get("GDK_SCALE", "1") or 1)  # XTEST is in device pixels
+            xtest.fake_input(d, X.MotionNotify, x=(ix + iw // 2) * k, y=(iy + ih // 2) * k)
             xtest.fake_input(d, X.ButtonPress, 3)
             xtest.fake_input(d, X.ButtonRelease, 3)
             d.sync()
