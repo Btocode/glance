@@ -64,6 +64,8 @@ def _default_hotkeys() -> dict[str, str]:
         "selection": "Super+Alt+a",
         # Glance Shot (capture a region). Free on GNOME 46, KDE and Xfce (docs/shortcuts.md).
         "shot": "Super+Alt+c",
+        # Tell Glance (type a request). T for tell; free on GNOME 46, KDE and Xfce.
+        "tell": "Super+Alt+t",
     }
 
 

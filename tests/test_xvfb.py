@@ -475,7 +475,8 @@ def test_daemon_status_and_sockets(daemon):
     assert st["ok"] and st["harper_alive"] and st["capture_connected"]
     assert (st["capture_child"], st["harper_child"]) == ("up", "up")
     assert st["grammar_engine"] == "harper-ls"
-    want = "check,complete,fix_all,panel,pause,revert,selection,shot,tone1,tone2,tone3,tone4"
+    want = ("check,complete,fix_all,panel,pause,revert,selection,shot,tell,tone1,tone2,tone3,"
+            "tone4")
     assert _wait(lambda: daemon.request("status")["hotkeys_grabbed"] == want, 5.0)
     st = daemon.request("status")
     assert st["hotkeys_unavailable"] is None

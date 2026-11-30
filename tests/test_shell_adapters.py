@@ -311,6 +311,18 @@ def test_ask_goes_where_the_caller_says():
     ov.ask_text("Rewrite as", lambda *_a: None)
     assert "at" not in [p for m, p in bus.calls if m == "Ask"][-1]
 
+
+def test_tell_glance_sends_its_placeholder_and_chips_to_the_extension():
+    bus = bus_with_monitors()
+    ov, _run, *_ = make_overlay(bus)
+    ov.ask_text("Tell Glance what to do", lambda *_a: None, at=(10, 20), placeholder="e.g. formal",
+                chips=(("Formal", "formal", True), ("Translate…", "translate to ", False)))
+    sent = [p for m, p in bus.calls if m == "Ask"][-1]
+    assert sent["placeholder"] == "e.g. formal"
+    assert sent["chips"] == [["Formal", "formal", True], ["Translate…", "translate to ", False]]
+    ov.ask_text("Rewrite as", lambda *_a: None)
+    assert "chips" not in [p for m, p in bus.calls if m == "Ask"][-1]
+
 def test_reported_sizes_place_again():
     bus = bus_with_monitors()
     ov, run, *_ = make_overlay(bus)

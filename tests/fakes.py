@@ -366,6 +366,8 @@ class FakeOverlay:
         self.monitor_list = monitors if monitors is not None else [Rect(0, 0, 1920, 1080)]
         self.clipboard: list[str] = []
         self.asked: list[tuple[str, Callable[[str, bool], None]]] = []
+        self.ask_at: tuple[int, int] | None = None
+        self.ask_chips: tuple[tuple[str, str, bool], ...] = ()
         self.selmark: Any = None  # the selection mark / action bar on show
         self.selmark_xy: tuple[int, int] | None = None
         self.hit = False  # what `selmark_hit` answers
@@ -410,9 +412,12 @@ class FakeOverlay:
         self.clipboard.append(text)
 
     def ask_text(self, prompt: str, on_done: Callable[[str, bool], None],
-                 at: tuple[int, int] | None = None) -> None:
-        """Records the question; the test answers with `asked[-1][1](text, focus_returned)`."""
+                 at: tuple[int, int] | None = None, *, placeholder: str | None = None,
+                 chips: tuple[tuple[str, str, bool], ...] = ()) -> None:
+        """Records the question; the test answers with `asked[-1][1](text, focus_returned)`.
+        Where it was asked and its chips are in `ask_at` / `ask_chips`."""
         self.asked.append((prompt, on_done))
+        self.ask_at, self.ask_chips = at, chips
 
 
 class FakeCapture:

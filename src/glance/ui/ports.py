@@ -45,12 +45,16 @@ class OverlayPort(Protocol):
     def copy_to_clipboard(self, text: str) -> None: ...
 
     def ask_text(self, prompt: str, on_done: Callable[[str, bool], None],
-                 at: tuple[int, int] | None = None) -> None:
+                 at: tuple[int, int] | None = None, *, placeholder: str | None = None,
+                 chips: tuple[tuple[str, str, bool], ...] = ()) -> None:
         """Ask the user for one line of text in a window that takes the keyboard focus.
 
         When they submit, the window that was active before is activated again and
         `on_done(text, focus_returned)` is called once it is - or with `focus_returned`
         False when it did not come back in time. Cancelling calls nothing.
+        `chips` (label, text, submit): suggestions under the entry (Tell Glance); a click
+        puts `text` in the entry and, with `submit`, submits it. A renderer without them
+        shows the entry alone.
         """
         ...
 

@@ -744,10 +744,12 @@ class MacOverlay:
         pb.setString_forType_(text, NSPasteboardTypeString)
 
     def ask_text(self, prompt: str, on_done: Callable[[str, bool], None],
-                 at: tuple[int, int] | None = None) -> None:
+                 at: tuple[int, int] | None = None, *, placeholder: str | None = None,
+                 chips: tuple[tuple[str, str, bool], ...] = ()) -> None:
         """A small key panel with one text field; Return submits, Esc cancels. The app that
         was frontmost is activated again before `on_done` is called. `at`: its top-left
-        (top-left space), e.g. over Glance Shot's card; else under the drawer or strip."""
+        (top-left space), e.g. over Glance Shot's card; else under the drawer or strip.
+        `chips` are not drawn on macOS yet: the placeholder names a few requests instead."""
         self._close_ask(submit=False, reactivate=False)
         from AppKit import NSApp
 
@@ -761,7 +763,7 @@ class MacOverlay:
         title.setFrameOrigin_(NSMakePoint(PAD, PAD))
         card.addSubview_(title)
         field = _AskField.alloc().initWithFrame_(NSMakeRect(PAD, 36, w - 2 * PAD, 26))
-        field.setPlaceholderString_(ASK_PLACEHOLDER)
+        field.setPlaceholderString_(placeholder or ASK_PLACEHOLDER)
         field.setTarget_(self._target)
         field.setAction_("fire:")
         field.setTag_(self._target.add(lambda: self._close_ask(submit=True)))

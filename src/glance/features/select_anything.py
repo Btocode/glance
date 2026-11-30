@@ -164,17 +164,25 @@ class SelectAnything:
         self.gated(self._open, current=lambda: ticket == self._looking)
 
     def gated(self, on_allowed: Callable[[WindowInfo], None], *, quiet: bool = False,
-              terminals: bool = True, current: Callable[[], bool] = lambda: True) -> None:
+              terminals: bool = True, current: Callable[[], bool] = lambda: True,
+              on_refused: Callable[[], None] | None = None) -> None:
         """Decide, without reading a byte of the selection, whether Glance may look at it:
         the selection must belong to the active window, which is not a password field, not
         denylisted, private or a sensitive page (and not a terminal unless `terminals`).
         `on_allowed(active)` is called (maybe later: a browser's page is looked up) while
-        `current()` still holds; a refusal is notified unless `quiet`."""
+        `current()` still holds; a refusal is notified unless `quiet`, and calls
+        `on_refused()` when given (Tell Glance then acts on the field instead)."""
         if self._c.status()["paused"]:
             decisions.record("selection", "skipped", "paused")
             return
         cfg = self._cfg()
         say = (lambda _m: None) if quiet else self._say
+        if on_refused is not None:
+            refused, told = on_refused, say
+
+            def say(message: str) -> None:
+                told(message)
+                refused()
         owner, active = self._selection.owner(), self._selection.active()
         if owner is None or active is None or owner.xid != active.xid:
             log_event("select_anything_refused", reason="other_window" if owner else "no_owner")
@@ -190,6 +198,8 @@ class SelectAnything:
         if not terminals and _contains(cfg.privacy.terminal_wm_classes, active.wm_class):
             log_event("select_anything_refused", reason="terminal")
             decisions.record("selection", "skipped", "terminal", app=active.wm_class)
+            if on_refused is not None:
+                on_refused()
             return
         if not _contains(cfg.privacy.browser_wm_classes, active.wm_class):
             self._allow(active, None, (active.title,), on_allowed, say)

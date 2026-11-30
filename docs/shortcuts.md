@@ -23,6 +23,7 @@ do not set keeps its default.
 | Ask for a completion | `complete` | `Super+Alt+Return` | ⌃⌥⏎ |
 | Act on the selection in any app (explain, translate, rewrite…) | `selection` | `Super+Alt+a` | ⌃⌥A |
 | Take a Glance Shot (capture a region) | `shot` | `Super+Alt+c` | ⌃⌥C |
+| Tell Glance what to do: type a request ("formal", "translate to Spanish", "explain"…) | `tell` | `Super+Alt+t` | ⌃⌥T |
 | Use the strip's suggestion (only while it shows one) | `[ui] use_key` | `Alt+Return` | ⌥⏎ |
 
 With the mouse: click the Glance icon at the end of the line to check. Rest the pointer on it,
@@ -37,6 +38,14 @@ macOS default above; a chord you set is used as you wrote it.
 
 What changed in this release:
 
+- `tell` is new (`Super+Alt+t` / ⌃⌥T, T for tell): **Tell Glance**. A one-line entry opens
+  near the caret (or the selection) with a few suggestions under it; type what you want:
+  a tone ("formal", "diplomatic", "shorter", "friendlier"…), "translate to Spanish",
+  "explain", "summarize", "fix grammar", "reply politely declining", or any instruction
+  ("make it a bullet list"), which becomes a "Rewrite as…". With text selected it acts on
+  the selection (the answer opens in the selection's result panel); otherwise on the
+  focused field's text (a rewrite shows in the panel, `Alt+Return` applies it). Enter sends
+  it, Esc closes the entry.
 - `check` is new (`Super+Alt+g` / ⌃⌥G).
 - `shot` is new (`Super+Alt+c` / ⌃⌥C, C for capture): Glance Shot. In the region picker
   Enter takes the whole screen, Space the window under the pointer, Esc cancels; those three
@@ -75,8 +84,9 @@ session): Plasma `Meta+Alt+k` (next keyboard layout), `Meta+Alt+l` (some version
 `Meta+p`, `Alt+F1`, `Ctrl+Alt+Escape`; Xfce `Super+r`, `Super+t`, `Super+p`, `Ctrl+Alt+l`,
 `Ctrl+Alt+Escape`. None of Glance's chords is among them.
 
-Result: no Glance default collides. `Super+Alt+g` (check) and `Super+Alt+c` (Glance Shot) are
-free on all of them (GNOME's own screenshot keys are `Print`, `Shift+Print` and `Alt+Print`).
+Result: no Glance default collides. `Super+Alt+g` (check), `Super+Alt+c` (Glance Shot) and
+`Super+Alt+t` (Tell Glance) are free on all of them (GNOME's own screenshot keys are `Print`,
+`Shift+Print` and `Alt+Print`).
 
 ## macOS: what was checked
 
@@ -97,9 +107,9 @@ System shortcuts (System Settings → Keyboard → Keyboard Shortcuts) and the s
 | Globe/fn E, Fn Fn | emoji, dictation (not chords Glance could take) |
 
 Glance uses ⌃⌥ chords because ⌘⌥ chords clash with app shortcuts everywhere. None of the ⌃⌥
-defaults above is a macOS system shortcut; ⌃⌥C (Glance Shot) is not one of the screenshot
-chords (⇧⌘3/4/5 and their ⌃ forms). **VoiceOver** uses ⌃⌥ as its "VO" modifier while it
-runs, so with VoiceOver on, pick other chords under `[general.hotkeys]`.
+defaults above is a macOS system shortcut; ⌃⌥C (Glance Shot) is not one of the screenshot chords
+(⇧⌘3/4/5 and their ⌃ forms), and ⌃⌥T (Tell Glance) is free too. **VoiceOver** uses ⌃⌥ as its
+"VO" modifier while it runs, so with VoiceOver on, pick other chords under `[general.hotkeys]`.
 
 ## When a chord is taken anyway
 
