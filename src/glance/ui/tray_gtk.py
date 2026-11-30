@@ -10,7 +10,7 @@ from glance.log import log_event
 from glance.ui.onboarding_model import ORDER, TITLES, BackendRow, headline
 
 INSTALL_HINT = "sudo apt install gir1.2-ayatanaappindicator3-0.1"
-SHORTCUTS_LABEL = "Keyboard shortcuts…"
+SHORTCUTS_LABEL = "How to use Glance…"
 SETTINGS_LABEL = "Settings…"
 SHOT_LABEL = "Take a Glance Shot"
 UPDATE_LABEL = "Update available \u2014 Update now"
@@ -93,7 +93,7 @@ class GtkTray:
     Menu: status line, "AI backend ▸", "Features ▸" ("Check: on shortcut / while typing", two
     radio items for `[general] check`, then one check item per switch of
     `glance.feature_switches`), "Show suggestions automatically" (a check item: on is
-    `[ui] suggestions = "auto"`), "Keyboard shortcuts…" (a window listing them), "Settings…"
+    `[ui] suggestions = "auto"`), "How to use Glance…" (the tour and the shortcuts), "Settings…"
     (the Settings window), Pause/Resume,
     Quit. `set_backends` takes rows built by the
     caller (never a blocking health check here)."""

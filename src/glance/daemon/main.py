@@ -59,6 +59,9 @@ _PROBLEMS = {"conflict": "another program uses it", "system": "it is a system sh
 # ---------------------------------------------------------------------- single instance
 
 
+TOUR_DELAY_S = 4  # the welcome tour, after glanced has settled
+
+
 def daemon_answers(path: Path) -> bool:
     """True when a glanced is listening on `path` (a socket file nobody serves is not one)."""
     from glance.ipc import JsonLineClient
@@ -712,14 +715,31 @@ def main(argv: list[str] | None = None) -> int:
 
     shortcuts_window: list[Any] = []
 
-    def show_shortcuts() -> None:  # main loop: the tray's "Keyboard shortcuts…"
+    def show_shortcuts(welcome: bool = False) -> None:  # main loop: the tray's "How to use"
+        from glance.ui import tour
         from glance.ui.shortcut_table import glance_shortcuts
         from glance.ui.shortcuts_gtk import ShortcutsWindow
 
         if not shortcuts_window:
             shortcuts_window.append(ShortcutsWindow())
         cfg = watcher.current
-        shortcuts_window[0].show(glance_shortcuts(cfg.general.hotkeys, cfg.ui.use_key))
+        shortcuts_window[0].show(glance_shortcuts(cfg.general.hotkeys, cfg.ui.use_key),
+                                 tour.steps(cfg.general.hotkeys), welcome=welcome)
+
+    def welcome_once() -> bool:  # the first start: the tour, once (Wayland: a notification)
+        from glance.paths import state_dir
+        from glance.ui import tour
+
+        stamp = tour.TourStamp(state_dir() / "tour-shown")
+        if not stamp.seen() and not os.environ.get("GLANCE_NO_TOUR"):
+            stamp.mark()
+            if wayland:
+                notifier.notify(*tour.notification(watcher.current.general.hotkeys))
+            else:
+                show_shortcuts(welcome=True)
+        return GLib.SOURCE_REMOVE
+
+    GLib.timeout_add_seconds(TOUR_DELAY_S, welcome_once)
 
     refresh_usage()
     features = attach_features(

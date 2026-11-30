@@ -9,9 +9,11 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gtk
 
-from glance.ui.overlay_gtk import _classes, _keycaps, _label, _mark
+from glance.ui.overlay_gtk import _classes, _keycaps, _label, _mark, glyph_path
 from glance.ui.shortcut_table import ICON_TIP
-from glance.ui.theme import install
+from glance.ui.theme import install, rgb
+from glance.ui.tour import TITLE as TOUR_TITLE
+from glance.ui.tour import WELCOME_TITLE, Step
 
 TITLE = "Keyboard shortcuts"
 COLUMNS = 2
@@ -36,18 +38,27 @@ class ShortcutsWindow:
         self._box.set_margin_bottom(18)
         w.add(self._box)
 
-    def show(self, rows: list[tuple[list[str], str]]) -> None:
+    def show(self, rows: list[tuple[list[str], str]], steps: tuple[Step, ...] = (),
+             welcome: bool = False) -> None:
+        """`steps`: the tour (`tour.steps`) above the shortcuts; `welcome`: the first run's
+        title."""
         for child in self._box.get_children():
             self._box.remove(child)
             child.destroy()
         header = Gtk.Box(spacing=10)
         header.pack_start(_mark(22), False, False, 0)
         titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-        titles.pack_start(_label(TITLE, "glance-title", wrap=False), False, False, 0)
-        titles.pack_start(_label("Glance works with the keyboard first.", "glance-meta",
-                                 wrap=False), False, False, 0)
+        title = (WELCOME_TITLE if welcome else TOUR_TITLE) if steps else TITLE
+        self.window.set_title(f"Glance — {title}")
+        titles.pack_start(_label(title, "glance-title", wrap=False), False, False, 0)
+        sub = ("What Glance does, and the keys for each." if steps
+               else "Glance works with the keyboard first.")
+        titles.pack_start(_label(sub, "glance-meta", wrap=False), False, False, 0)
         header.pack_start(titles, True, True, 0)
         self._box.pack_start(header, False, False, 0)
+        if steps:
+            self._box.pack_start(self._steps(steps), False, False, 0)
+            self._box.pack_start(_label(TITLE, "glance-what", wrap=False), False, False, 0)
         grid = Gtk.Grid(row_spacing=10, column_spacing=14)
         per = (len(rows) + COLUMNS - 1) // COLUMNS
         for i, (keys, what) in enumerate(rows):
@@ -71,6 +82,22 @@ class ShortcutsWindow:
         self.window.show()
         self.window.present()
 
+    def _steps(self, steps: tuple[Step, ...]) -> Gtk.Widget:
+        grid = Gtk.Grid(row_spacing=12, column_spacing=12)
+        for i, step in enumerate(steps):
+            grid.attach(_glyph(step.glyph), 0, i, 1, 1)
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            head = Gtk.Box(spacing=8)
+            head.pack_start(_label(step.title, "glance-what", wrap=False), False, False, 0)
+            if step.keys:
+                head.pack_start(_keycaps(list(step.keys), plus=True), False, False, 0)
+            col.pack_start(head, False, False, 0)
+            body = _label(step.body, "glance-meta", chars=70)
+            body.set_max_width_chars(70)
+            col.pack_start(body, False, False, 0)
+            grid.attach(col, 1, i, 1, 1)
+        return grid
+
     def _on_key(self, _w: Gtk.Window, event: Gdk.EventKey) -> bool:
         if event.keyval == Gdk.KEY_Escape:
             self.window.hide()
@@ -80,3 +107,24 @@ class ShortcutsWindow:
     def _on_delete(self, _w: Gtk.Window, _e: Gdk.Event) -> bool:
         self.window.hide()
         return True
+
+
+def _glyph(name: str, px: int = 18) -> Gtk.Widget:
+    area = Gtk.DrawingArea()
+    area.set_size_request(px, px)
+    area.set_valign(Gtk.Align.START)
+    area.set_margin_top(2)
+
+    def draw(_w: Gtk.Widget, cr: object) -> bool:
+        import cairo
+
+        glyph_path(cr, name, 0.5, 0.5, px - 1)
+        cr.set_source_rgb(*rgb(install().tokens, "accent"))  # type: ignore[attr-defined]
+        cr.set_line_width(1.6)  # type: ignore[attr-defined]
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)  # type: ignore[attr-defined]
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)  # type: ignore[attr-defined]
+        cr.stroke()  # type: ignore[attr-defined]
+        return True
+
+    area.connect("draw", draw)
+    return area

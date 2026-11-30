@@ -7,6 +7,7 @@ os.environ.setdefault("GLANCE_STRICT_LOG", "1")
 # A glance process a test starts (doctor in the installer tests...) never asks the
 # developer's own Ollama / LM Studio: the local backend sees no server running.
 os.environ["GLANCE_NO_LOCAL_AI"] = "1"
+os.environ["GLANCE_NO_TOUR"] = "1"  # glanced started by a test never opens the welcome tour
 
 PAID_ENV = "GLANCE_PAID"
 
