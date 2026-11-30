@@ -10,6 +10,8 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 ## [Unreleased]
 
 ### Changed
+- While a check waits for the AI, the strip shows one Glance mark, breathing, beside
+  "Checking with Claude…" (a second, smaller mark used to appear there and go away).
 - Copy shows that it copied: the answer panel's Copy (with a copy icon now) turns into
   "✓ Copied" on a soft green for a moment, then the panel closes (it closed at once before,
   so nothing seemed to happen). Glance Shot's Copy and Copy text say "✓ Copied" too

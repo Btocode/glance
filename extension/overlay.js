@@ -751,7 +751,8 @@ export class Overlay {
             `border: 1px solid ${border}; border-radius: 10px; padding: 7px 8px 7px 10px; ` +
             `spacing: 10px; ${glow}`});
         row.set_width(strip.w);
-        row.add_child(this._mark(16));
+        // one mark: it breathes while the AI's text is coming (no second loader mark)
+        row.add_child(strip.loading ? this._breathing(16) : this._mark(16));
         const text = vbox({x_expand: true, y_align: Clutter.ActorAlign.CENTER, style: 'spacing: 2px;'});
         if (v.label) {  // a tone's rewrite (the icon's toolbar), not the fixes
             const label = this._label(v.label, 'accent', 12, 'font-weight: 600;', false);
@@ -773,7 +774,7 @@ export class Overlay {
             }
         }
         if (strip.loading)  // "Checking with Claude…": the AI's corrected text is coming
-            text.add_child(this._loader(strip.loading));
+            text.add_child(this._label(strip.loading, 'muted', 12, '', false));
         if (v.summary && v.segments.length > 0)
             text.add_child(this._label(v.summary, 'muted', 12));
         if (v.meta)
@@ -888,7 +889,13 @@ export class Overlay {
     // runs while it is on the stage only.
     _loader(text) {
         const row = hbox({style: 'spacing: 6px;'});
-        const px = this._look?.loader?.px ?? 14;
+        row.add_child(this._breathing(this._look?.loader?.px ?? 14));
+        row.add_child(this._label(text, 'muted', 12, '', false));
+        return row;
+    }
+
+    // The brand mark, `px` wide, breathing and brightening in step (look.loader, look.shine).
+    _breathing(px) {
         const area = new St.DrawingArea({width: px, height: px, y_align: Clutter.ActorAlign.CENTER});
         let phase = 0, src = 0;
         const frames = this._look?.frames ?? 24;
@@ -927,9 +934,7 @@ export class Overlay {
             }
         });
         area.connect('destroy', stop);
-        row.add_child(area);
-        row.add_child(this._label(text, 'muted', 12, '', false));
-        return row;
+        return area;
     }
 
     // A tone chip: its glyph and number key, its name, one line of its rewrite once known. A

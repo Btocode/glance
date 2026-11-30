@@ -203,11 +203,12 @@ class _BreathingMark(Gtk.DrawingArea):
     brightening in step (`look.SHINE`), as the working icon does. Its timer runs only while
     it is on screen."""
 
-    def __init__(self) -> None:
+    def __init__(self, px: int = look.LOADER_PX) -> None:
         super().__init__()
         self._phase = 0
+        self._px = px
         self._src: int | None = None
-        self.set_size_request(look.LOADER_PX, look.LOADER_PX)
+        self.set_size_request(px, px)
         self.set_valign(Gtk.Align.CENTER)
         self.connect("draw", self._draw)
         self.connect("map", lambda *_a: self._run(True))
@@ -227,8 +228,8 @@ class _BreathingMark(Gtk.DrawingArea):
 
     def _draw(self, widget: Gtk.Widget, cr: Any) -> bool:
         i = self._phase % look.FRAMES
-        paint_mark(cr, widget, 0, 0, look.LOADER_PX, look.LOADER_ALPHA[i])
-        paint_mark(cr, widget, 0, 0, look.LOADER_PX, look.SHINE[i], tint="#ffffff")
+        paint_mark(cr, widget, 0, 0, self._px, look.LOADER_ALPHA[i])
+        paint_mark(cr, widget, 0, 0, self._px, look.SHINE[i], tint="#ffffff")
         return False
 
 
@@ -1474,7 +1475,9 @@ class GtkOverlay:
         scroller: Gtk.Widget | None = None
         look_class = "glance-warn" if warn else "glance-plain" if not view.segments else None
         row = _classes(Gtk.Box(spacing=10), "glance-strip", *((look_class,) if look_class else ()))
-        row.pack_start(_mark(16), False, False, 0)
+        # one mark: it breathes while the AI's text is coming (no second loader mark)
+        row.pack_start(_BreathingMark(16) if view.loading is not None else _mark(16),
+                       False, False, 0)
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         text.set_valign(Gtk.Align.CENTER)
         if view.label is not None:  # a tone's rewrite (the icon's toolbar), not the fixes
@@ -1496,7 +1499,9 @@ class GtkOverlay:
             else:
                 text.pack_start(sentence, False, False, 0)
         if view.loading is not None:  # "Checking with Claude…": the AI's text is coming
-            text.pack_start(_loader(view.loading), False, False, 0)
+            loading = _label(view.loading, "glance-meta", wrap=False)
+            loading.set_name("loader")
+            text.pack_start(loading, False, False, 0)
         for line in (view.summary if view.segments else None, view.meta):
             if line is not None:
                 text.pack_start(_label(line, "glance-note"), False, False, 0)

@@ -418,14 +418,11 @@ def _skeleton(t: dict[str, str], width: float) -> Any:
     return bar
 
 
-def _loader(text: str, t: dict[str, str], width: float) -> list[Any]:
-    """The small brand mark breathing (`look.LOADER_ALPHA`'s range, one `look.FRAMES` cycle,
-    a Core Animation opacity loop: no timer of ours) and "Checking with Claude…", muted.
-    No spinner: the logo is the loader, as on the status icon."""
+def _breathing(mark: Any) -> Any:
+    """`mark` (a `_mark_view`) breathing: `look.LOADER_ALPHA`'s range, one `look.FRAMES`
+    cycle, a Core Animation opacity loop (no timer of ours)."""
     from Quartz import CABasicAnimation
 
-    px = look.LOADER_PX
-    mark = _mark_view(px)
     mark.setWantsLayer_(True)
     pulse = CABasicAnimation.animationWithKeyPath_("opacity")
     pulse.setFromValue_(min(look.LOADER_ALPHA))
@@ -434,6 +431,15 @@ def _loader(text: str, t: dict[str, str], width: float) -> list[Any]:
     pulse.setAutoreverses_(True)
     pulse.setRepeatCount_(1e9)
     mark.layer().addAnimation_forKey_(pulse, "glance-breathe")
+    return mark
+
+
+def _loader(text: str, t: dict[str, str], width: float) -> list[Any]:
+    """The small brand mark breathing (`look.LOADER_ALPHA`'s range, one `look.FRAMES` cycle,
+    a Core Animation opacity loop: no timer of ours) and "Checking with Claude…", muted.
+    No spinner: the logo is the loader, as on the status icon."""
+    px = look.LOADER_PX
+    mark = _breathing(_mark_view(px))
     lab = _label(text, color(t["muted"]), width - px - 6, lines=1, size=12)
     lab.sizeToFit()
     return [mark, lab]
@@ -1120,7 +1126,9 @@ class MacOverlay:
             else:
                 rows.full(lab, gap=2)
         if view.loading is not None:  # "Checking with Claude…": the AI's text is coming
-            rows.run(_loader(view.loading, t, text_w), gap=6)
+            loading = _label(view.loading, color(t["muted"]), text_w, lines=1, size=12)
+            loading.sizeToFit()
+            rows.run([loading], gap=6)
         for line in (view.summary if view.segments else None, view.meta):
             if line is not None:
                 rows.full(_label(line, color(t["muted"]), text_w, size=12), gap=2)
@@ -1130,6 +1138,8 @@ class MacOverlay:
             rows.full(_label(view.note, color(t["muted"]), text_w), gap=2)
         h = max(rows.y + 9 - 2, 40.0)
         mark = _mark_view(16)
+        if view.loading is not None:  # one mark: it breathes while the AI's text is coming
+            mark = _breathing(mark)
         mark.setFrameOrigin_(NSMakePoint(PAD, (h - 16) / 2))
         card.addSubview_(mark)
         x = width - PAD + 2
