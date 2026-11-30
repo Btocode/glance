@@ -155,12 +155,16 @@ class ShellOverlay:
             log_event("shell_copy_failed")
 
     def ask_text(self, prompt: str, on_done: Callable[[str, bool], None],
-                 at: tuple[int, int] | None = None) -> None:
+                 at: tuple[int, int] | None = None, *, placeholder: str | None = None,
+                 chips: tuple[tuple[str, str, bool], ...] = ()) -> None:
         self._ask_done = on_done
         try:
-            payload: dict[str, Any] = {"prompt": prompt, "placeholder": sc.ASK_PLACEHOLDER}
+            payload: dict[str, Any] = {"prompt": prompt,
+                                       "placeholder": placeholder or sc.ASK_PLACEHOLDER}
             if at is not None:  # the caller's place for it (the shot card's body)
                 payload["at"] = [int(at[0]), int(at[1])]
+            if chips:  # Tell Glance's suggestions, under the entry
+                payload["chips"] = [[label, text, bool(submit)] for label, text, submit in chips]
             self._bus.call("Ask", payload)
         except ShellUnavailable:
             self._ask_done = None

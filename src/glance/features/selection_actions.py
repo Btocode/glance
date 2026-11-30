@@ -481,7 +481,9 @@ class SelectionActions:
     def _start(self, active: WindowInfo, text: str, point: tuple[int, int], action: str,
                instruction: str | None = None, *, tone: str | None = None,
                target: str | None = None, from_shot: bool = False) -> None:
-        title = _title(action, tone, target or self._cfg().selection.translate_to)
+        """`tone` "custom": `instruction` is the user's own (Tell Glance's typed request)."""
+        title = _title(action, tone, target or self._cfg().selection.translate_to,
+                       instruction)
         res = self._open_result(active, text, point, action, title, from_shot=from_shot)
         if tone is not None:
             res.history.append(tone)
@@ -535,6 +537,7 @@ class SelectionActions:
             try:
                 if tone is not None:
                     return rewrite_text(sup, text, tone, ctx,
+                                        instruction if tone == "custom" else None,
                                         window=word_window(text, 0, max_words))
                 return answer_text(sup, text, action, ctx, instruction, max_words=max_words,
                                    replaces=replaces)
@@ -559,6 +562,35 @@ class SelectionActions:
             res.state = "failed"
             res.note = NOTES.get(outcome.reason or "failed", NOTES["failed"])
         self._render()
+
+    # ------------------------------------------------------------------ Tell Glance
+
+    def perform(self, active: WindowInfo, text: str, point: tuple[int, int], action: str, *,
+                tone: str | None = None, instruction: str | None = None,
+                language: str | None = None) -> None:
+        """Tell Glance's request on text already read (the selection, or the focused field's
+        text): its answer in this result panel. `action` is one of `tell_route.ACTIONS`.
+        A translation's language is not remembered: only "Translate to…" changes the
+        default."""
+        self.hide()
+        self._ticket += 1
+        log_event("selection_action", action=action, via="tell")
+        if action == "fix":
+            self._fix(active, text, point)
+        elif action == "tone" and tone is not None:
+            self._start(active, text, point, "tone", tone=tone)
+        elif action == "custom" and instruction:
+            self._start(active, text, point, "tone", instruction, tone="custom")
+        elif action == "translate":
+            lang = language or self._cfg().selection.translate_to
+            self._start(active, text, point, "translate", f"Target language: {lang}",
+                        target=lang)
+        elif action == "reply":
+            self._start(active, text, point, "reply", instruction or None)
+        elif action in ("explain", "summarize"):
+            self._start(active, text, point, action)
+        else:
+            log_event("selection_action_unknown")
 
     # ------------------------------------------------------------------ text from a shot
 
@@ -728,9 +760,11 @@ _TITLES = {"explain": "Explain", "summarize": "Summary", "reply": "Reply",
            "fix": FIX_TITLE, "fix_grammar": FIX_TITLE, "ask": ASK_TITLE}
 
 
-def _title(action: str, tone: str | None, target: str) -> str:
+def _title(action: str, tone: str | None, target: str, instruction: str | None = None) -> str:
     if action == "translate":
         return f"Translate to {target}"
+    if action == "tone" and tone == "custom":
+        return f"Rewrite: {sb.excerpt(instruction or '', 40)}" if instruction else "Rewrite"
     if action == "tone" and tone is not None:
         from glance.backends.prompts import TONES
 

@@ -170,6 +170,7 @@ class _Awaited:
     custom: str
     apply: bool  # the focus came back by itself: the rewrite may be applied
     until: float
+    tone: str = CUSTOM  # Tell Glance asks for any tone this way
 
 
 def _tone_key(tone: str, custom: str | None) -> str:
@@ -968,6 +969,24 @@ class AiCoordinator:
 
         self._overlay.ask_text(ASK_PROMPT, answered)
 
+    def rewrite_when_back(self, field_id: str, sha: str, tone: str, custom: str | None,
+                          focus_returned: bool) -> bool:
+        """Tell Glance: the rewrite of that field's text (`sha`) in `tone` ("custom" with
+        `custom`, the typed instruction), in the panel and selected, as "Rewrite as…" does,
+        once that field with that very text is the focused one again. False for a tone that
+        does not exist or an empty instruction."""
+        if tone == CUSTOM:
+            custom = (custom or "").strip()
+            if not custom:
+                return False
+        elif tone not in TONES:
+            return False
+        wait = AWAIT_FIELD_MS if focus_returned else AWAIT_COPY_MS
+        self._awaited = _Awaited(field_id, sha, custom or "", focus_returned,
+                                 self._clock.now() + wait / 1000, tone)
+        self._resume_custom()
+        return True
+
     def copy_rewrite(self) -> bool:
         """Put the rewrite that is offered as a copy on the clipboard; False without one."""
         s = self._c.current
@@ -1168,7 +1187,7 @@ class AiCoordinator:
         self._c.open_panel()
         # Into "Suggested", selected, like a tone chip's: Apply (Alt+Enter) types it. Where
         # the focus did not come back by itself, it can only be copied.
-        self.preview(CUSTOM, a.custom)
+        self.preview(a.tone, a.custom if a.tone == CUSTOM else None)
         rw = self._current_rewrite()
         if rw is not None and not a.apply:
             rw.copy_only = True

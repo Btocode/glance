@@ -808,7 +808,7 @@ export class Overlay {
         this._keys.panel = key;
         for (const n of [...this._named.keys()]) {
             if (!['status', 'use', 'more', 'strip-text', 'ask-entry'].includes(n) &&
-                !n.startsWith('menu:') && !n.startsWith('sel:'))
+                !n.startsWith('menu:') && !n.startsWith('sel:') && !n.startsWith('ask-chip:'))
                 this._named.delete(n);
         }
         this._panel.get_child()?.destroy();
@@ -1361,7 +1361,7 @@ export class Overlay {
 
     // ------------------------------------------------------------------ "Rewrite as…"
 
-    ask({prompt, placeholder, at}, window) {
+    ask({prompt, placeholder, at, chips}, window) {
         this._closeAsk(false);
         const t = this._t;
         const box = vbox({reactive: true, style: `background-color: ${t.surface}; border: 1px solid ` +
@@ -1373,6 +1373,25 @@ export class Overlay {
                 `border: 1px solid ${t.accent}; border-radius: 8px; padding: 7px 10px; width: 360px;`)});
         entry.clutter_text.max_length = 300;
         box.add_child(entry);
+        if (Array.isArray(chips) && chips.length) {
+            // Tell Glance's suggestions: a click fills the entry in (and submits it, when
+            // the chip is the whole request); the keyboard stays in the entry.
+            const row = flowBox(6, 6);
+            for (const [label, text, submit] of chips) {
+                row.add_child(this._button(String(label), 'chip', () => {
+                    if (!this._ask)
+                        return;
+                    this._ask.entry.set_text(String(text));
+                    if (submit) {
+                        this._closeAsk(true);
+                    } else {
+                        global.stage.set_key_focus(this._ask.entry.clutter_text);
+                        this._ask.entry.clutter_text.set_cursor_position(-1);
+                    }
+                }, `ask-chip:${label}`));
+            }
+            box.add_child(row);
+        }
         Main.layoutManager.addTopChrome(box);
         const anchor = this._named.get('rewrite-as');
         let x, y;
@@ -1427,6 +1446,10 @@ export class Overlay {
         Main.layoutManager.removeChrome(ask.box);
         ask.box.destroy();
         this._named.delete('ask-entry');
+        for (const n of [...this._named.keys()]) {
+            if (n.startsWith('ask-chip:'))
+                this._named.delete(n);
+        }
         const target = ask.window;
         if (target && global.display.focus_window !== target)
             Main.activateWindow(target);

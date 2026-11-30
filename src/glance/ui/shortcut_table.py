@@ -115,6 +115,7 @@ GLANCE_ACTIONS: tuple[tuple[str, str], ...] = (
     ("accept", "Take the completion"),
     ("selection", "Act on the selection in any app (explain, translate, rewrite…)"),
     ("shot", "Take a Glance Shot (capture a region)"),
+    ("tell", "Tell Glance what to do (type it: formal, translate to…, explain…)"),
     ("revert", "Undo Glance's last change"),
     ("pause", "Pause / resume"),
     ("close", "Close the strip or panel"),

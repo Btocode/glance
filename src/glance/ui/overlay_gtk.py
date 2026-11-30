@@ -1052,14 +1052,16 @@ class GtkOverlay:
     # ------------------------------------------------------------------ "Rewrite as…"
 
     def ask_text(self, prompt: str, on_done: Callable[[str, bool], None],
-                 at: tuple[int, int] | None = None) -> None:
+                 at: tuple[int, int] | None = None, *, placeholder: str | None = None,
+                 chips: tuple[tuple[str, str, bool], ...] = ()) -> None:
         """Ask for one line of text in a small window that takes the keyboard focus.
 
         It opens over the drawer's "Rewrite as…" field when the drawer is up. On Enter the
         window goes away, the window that was active before is activated again and
         `on_done(text, focus_returned)` is called once it is the active one - or, with
         `focus_returned` False, when it still is not after ASK_RETURN_MS. Escape (or the
-        focus moving elsewhere) cancels: `on_done` is not called.
+        focus moving elsewhere) cancels: `on_done` is not called. `chips` (Tell Glance's
+        suggestions) sit under the entry: a click fills it in (and submits, when told to).
         """
         self._ask_close(reactivate=False)
         screen = self._screen()
@@ -1075,8 +1077,10 @@ class GtkOverlay:
                        "glance-drawer")
         box.pack_start(_label(prompt, "glance-meta"), False, False, 0)
         entry = Gtk.Entry(width_chars=44, max_length=300)
-        entry.set_placeholder_text(ASK_PLACEHOLDER)
+        entry.set_placeholder_text(placeholder or ASK_PLACEHOLDER)
         box.pack_start(entry, False, False, 0)
+        if chips:
+            box.pack_start(self._ask_chips(entry, chips), False, False, 0)
         win.add(box)
         self._ask = {"win": win, "entry": entry, "target": target, "on_done": on_done}
         entry.connect("activate", lambda _e: self._ask_close(submit=True))
@@ -1089,6 +1093,36 @@ class GtkOverlay:
         win.show_all()
         win.present_with_time(self._event_time(win))
         entry.grab_focus()
+
+    def _ask_chips(self, entry: Gtk.Entry,
+                   chips: tuple[tuple[str, str, bool], ...]) -> Gtk.Widget:
+        """The suggestions under the entry, in the tone chips' look. They never take the
+        focus from the entry: typing goes on where it was."""
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=6,
+                           row_spacing=6, max_children_per_line=len(chips), homogeneous=False)
+        flow.set_can_focus(False)
+
+        def submit_now(ask: dict[str, Any]) -> bool:
+            if self._ask is ask:
+                self._ask_close(submit=True)
+            return GLib.SOURCE_REMOVE
+
+        def pick(text: str, submit: bool) -> None:
+            entry.set_text(text)
+            if submit:  # once the click is over: never destroy a button in its own handler
+                GLib.idle_add(submit_now, self._ask)
+            else:
+                entry.grab_focus_without_selecting()
+                entry.set_position(-1)
+
+        for label, text, submit in chips:
+            chip = _pointer(Gtk.Button(label=label, can_focus=False, focus_on_click=False))
+            _classes(chip, "glance-chip")
+            chip.connect("clicked", lambda _b, t=text, s=submit: pick(t, s))
+            flow.add(chip)
+        for child in flow.get_children():
+            child.set_can_focus(False)
+        return flow
 
     def _ask_position(self) -> tuple[int, int] | None:
         field, xy = self._ask_input, self._panel_xy

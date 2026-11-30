@@ -17,6 +17,7 @@ class Features:
     selection: Any
     actions_bar: Any  # selection actions: the mark, its action bar and the result panel
     actions: dict[str, Callable[[], None]]  # hotkey name -> action, for bind_hotkeys
+    tell: Any = None  # Tell Glance: the typed request
 
 
 def attach_features(*, controller: Any, ai: Any, supervisor: Any, cfg: Callable[[], Any],
@@ -65,5 +66,12 @@ def attach_features(*, controller: Any, ai: Any, supervisor: Any, cfg: Callable[
         # switched off); one panel at a time: it closes the field's.
         bar.hotkey()
 
+    from glance.features.tell import TellGlance
+
+    tell = TellGlance(controller=controller, ai=ai, actions_bar=bar, select_anything=sa,
+                      selection=selection_port, overlay=overlay, notifier=notifier, cfg=cfg,
+                      run_read=thread_runner(clock.post, "glance-selection"))
+
     return Features(autocomplete, guard, sa, bar,
-                    {"complete": autocomplete.trigger, "selection": select})
+                    {"complete": autocomplete.trigger, "selection": select,
+                     "tell": tell.trigger}, tell)
