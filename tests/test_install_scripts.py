@@ -98,6 +98,7 @@ class Sandbox:
             "GLANCE_SKIP_GSETTINGS": "1",
             "GLANCE_SKIP_FETCH": "1",
             "GLANCE_SKIP_VENV": "1",
+            "GLANCE_NO_LOCAL_AI": "1",  # doctor never asks a real local AI server
             "GLANCE_NO_UPDATE_CHECK": "1",  # doctor's Updates line never asks github.com
             "skip_global_compinit": "1",  # Ubuntu's /etc/zsh/zshrc would write ~/.zcompdump
             "LANG": "C.UTF-8",

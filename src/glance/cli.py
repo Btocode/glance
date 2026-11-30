@@ -8,6 +8,7 @@
     glance doctor [--fix|--undo] [--app ID]... [--skip ID]... [--json]
     glance usage [--days N] [--json]   AI calls, tokens and cost (never any text)
     glance backend list|use NAME|test [NAME]|set-key [--provider P]|model NAME [MODEL|--default]
+                                NAME `local` (or `ollama`): a model on this computer
     glance rewrite --tone TONE      stdin -> stdout, through the chosen AI
     glance profile [show|set NAME|clear]   the focused field's audience
     glance update [--check] [--main]   install the latest release (--main: the main branch);
@@ -36,7 +37,8 @@ EXIT_NOT_RUNNING = 3
 EXIT_NO_AI = 4
 SLOW_REQUEST_S = 60.0  # a real backend call: 8 s analyze / 20 s rewrite, plus a retry
 _DURATION = re.compile(r"([0-9]+)([smh]?)")
-BACKENDS = ("claude", "codex", "gemini", "opencode", "api")
+BACKENDS = ("claude", "codex", "gemini", "opencode", "api", "local")
+BACKEND_ALIASES = {"ollama": "local"}  # `glance backend use ollama` is the local backend
 _UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "": 60}
 # settings_model.SECTIONS' keys (a test keeps them equal; not imported: `glance` starts fast)
 SETTINGS_SECTIONS = ("general", "features", "ai", "shortcuts", "apps", "privacy", "about")
@@ -156,6 +158,8 @@ def _backend_list() -> int:
         print(f"{'':<9} model: {model_text(r.model, r.name)}")
         if r.name in where:  # where glanced (not this shell) finds the CLI
             print(f"{'':<9} {'found at ' + where[r.name] if where[r.name] else NOT_FOUND}")
+        if r.name == "local" and healths.get("local") and healths["local"].detail:
+            print(f"{'':<9} {healths['local'].detail}")  # which server, which model
     return 0
 
 
@@ -176,15 +180,22 @@ def _backend_model(name: str, model: str | None, default: bool) -> int:
 
 
 def _backend_use(name: str) -> int:
-    from glance.backends.base import CONNECT
+    from glance.backends.base import CONNECT, SIGN_IN
 
     reply, code = _ask("backend_use", {"name": name})
     if reply is None:
         return code
     if code == 0:
         print(f"using {name}")
+        if name == "local" and reply.get("detail"):
+            print(f"{reply['detail']}\nanother model: glance backend model local <name>")
         return 0
     if reply.get("error") == "not_ready":
+        if name == "local":
+            why = reply.get("detail") or "not running"
+            print(f"glance: the local AI is not ready ({why}). To set it up, "
+                  f"{SIGN_IN[name]}.", file=sys.stderr)
+            return 2
         print(f"glance: {name} is not connected. Run: {CONNECT[name]}", file=sys.stderr)
         return 2
     return _refused(reply)
@@ -481,13 +492,13 @@ def _main(argv: list[str] | None) -> int:
     bsub = b.add_subparsers(dest="backend_cmd", required=True)
     bsub.add_parser("list", help="which AIs are connected, and how to connect the rest")
     bu = bsub.add_parser("use", help="use this AI")
-    bu.add_argument("name", choices=BACKENDS)
+    bu.add_argument("name", choices=(*BACKENDS, *BACKEND_ALIASES))
     bt = bsub.add_parser("test", help="one real call, to see that it works")
-    bt.add_argument("name", nargs="?", choices=BACKENDS)
+    bt.add_argument("name", nargs="?", choices=(*BACKENDS, *BACKEND_ALIASES))
     bk = bsub.add_parser("set-key", aliases=["key"], help="store an API key in the keyring")
     bk.add_argument("--provider", choices=("anthropic", "openai"))
     bm = bsub.add_parser("model", help="the model a backend uses (default: its fastest, cheapest)")
-    bm.add_argument("name", choices=BACKENDS)
+    bm.add_argument("name", choices=(*BACKENDS, *BACKEND_ALIASES))
     bm.add_argument("model", nargs="?", help="model name, as the tool spells it")
     bm.add_argument("--default", action="store_true", help="go back to Glance's default model")
     us = sub.add_parser("usage", help="how much AI Glance used (calls, tokens, cost)")
@@ -532,6 +543,8 @@ def _main(argv: list[str] | None) -> int:
             print(f"glance: {e}", file=sys.stderr)
             return 2
     if args.cmd == "backend":
+        if getattr(args, "name", None) in BACKEND_ALIASES:
+            args.name = BACKEND_ALIASES[args.name]
         if args.backend_cmd == "list":
             return _backend_list()
         if args.backend_cmd == "use":

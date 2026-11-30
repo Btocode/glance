@@ -442,7 +442,7 @@ class SettingsWindow:
         states = (info or {}).get("backends") or {}
         same = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)  # the Use / In use column
         for name in ORDER:
-            status = (sm.backend_status(states.get(name)) if info
+            status = (sm.backend_status(states.get(name), name) if info
                       else ("Checking…" if not self._backends_asked else "Unknown"))
             ready = info is not None and states.get(name, {}).get("installed") and \
                 states.get(name, {}).get("signed_in") is not False

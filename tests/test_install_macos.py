@@ -76,6 +76,7 @@ class MacSandbox:
             "GLANCE_UNAME": "Darwin",
             "GLANCE_SKIP_SWVERS": "1",
             "GLANCE_SKIP_VENV": "1",
+            "GLANCE_NO_LOCAL_AI": "1",  # doctor never asks a real local AI server
             "GLANCE_NO_UPDATE_CHECK": "1",
             "GLANCE_SKIP_FETCH": "1",
             "GLANCE_SKIP_DOCTOR": "1",

@@ -6,6 +6,7 @@ the response body (a server may echo the key).
 from __future__ import annotations
 
 import base64
+import ipaddress
 import json
 import threading
 import time
@@ -28,6 +29,18 @@ MAX_TOKENS = 4096  # a whole message of `[ai] max_words` (600) words, rewritten,
 # one is opened when a field gets the focus (`prepare`): a check then skips DNS, TCP and TLS.
 KEEPALIVE_S = 120.0
 PREPARE_EVERY_S = 30.0  # at most one connection-opening request per this many seconds
+
+
+def is_loopback_url(url: str) -> bool:
+    """Does `url` point at this computer (localhost, 127.0.0.0/8, ::1)? Only then may an
+    OpenAI-compatible server be used without a key: nothing leaves the machine."""
+    host = (urlsplit(url).hostname or "").casefold()
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def _status_error(status: int) -> BackendError:
@@ -99,10 +112,18 @@ class ApiBackend(BaseBackend):
         self._provider, self._model, self._base = new
         return new != old
 
+    def keyless(self) -> bool:
+        """An OpenAI-compatible server on this computer (Ollama, LM Studio, llama.cpp): it
+        needs no key, so none is asked for. Never for a remote server or for Anthropic."""
+        return self._provider == "openai" and is_loopback_url(self._base)
+
     def health(self) -> Health:
-        signed_in = self._keys.get(self._provider) is not None
+        has_key = self._keys.get(self._provider) is not None
+        signed_in = has_key or self.keyless()
         if self._provider == "openai" and not self._model:
             return Health(True, signed_in, "set backend.api_model")
+        if not has_key and signed_in:
+            return Health(True, True, "ok (a server on this computer: no key needed)")
         return Health(True, signed_in, "ok" if signed_in else "no API key stored")
 
     def vision_key(self) -> str:
@@ -124,7 +145,7 @@ class ApiBackend(BaseBackend):
         now = time.monotonic()
         if self._prepared_at is not None and now - self._prepared_at < PREPARE_EVERY_S:
             return
-        if not self._keys.get(self._provider):
+        if not self._keys.get(self._provider) and not self.keyless():
             return
         self._prepared_at = now
         try:
@@ -143,7 +164,7 @@ class ApiBackend(BaseBackend):
 
     def _prepare(self) -> tuple[str, dict[str, str]]:
         key = self._keys.get(self._provider)
-        if not key:
+        if not key and not self.keyless():
             raise BackendError("auth", "no API key")
         if not self._model:
             raise BackendError("unavailable", "set backend.api_model")
@@ -153,10 +174,10 @@ class ApiBackend(BaseBackend):
                 "anthropic-version": ANTHROPIC_VERSION,
                 "content-type": "application/json",
             }
-        return f"{self._base}/chat/completions", {
-            "authorization": f"Bearer {key}",
-            "content-type": "application/json",
-        }
+        headers = {"content-type": "application/json"}
+        if key:
+            headers["authorization"] = f"Bearer {key}"
+        return f"{self._base}/chat/completions", headers
 
     def _open(self, body: dict, timeout_s: float) -> httpx.Response:
         url, headers = self._prepare()

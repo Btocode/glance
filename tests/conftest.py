@@ -4,6 +4,9 @@ import os
 import pytest
 
 os.environ.setdefault("GLANCE_STRICT_LOG", "1")
+# A glance process a test starts (doctor in the installer tests...) never asks the
+# developer's own Ollama / LM Studio: the local backend sees no server running.
+os.environ["GLANCE_NO_LOCAL_AI"] = "1"
 
 PAID_ENV = "GLANCE_PAID"
 
@@ -32,6 +35,22 @@ def _never_run_the_real_installer_or_network(monkeypatch):
     monkeypatch.setattr(update, "installer_argv", refuse)
     monkeypatch.setattr(update, "_git", refuse)
     monkeypatch.setattr(update, "_http_get", refuse)
+
+
+@pytest.fixture(autouse=True)
+def _never_reach_a_real_local_ai(monkeypatch):
+    """A LocalBackend built without a client (glanced's real_backends, doctor) must not ask
+    the developer's own Ollama / LM Studio: it sees no server running. Tests of the local
+    backend pass their own fake transport."""
+    import httpx
+
+    from glance.backends import local
+
+    def refuse(req):
+        raise httpx.ConnectError("tests never reach a real local AI server", request=req)
+
+    monkeypatch.setattr(local, "default_client",
+                        lambda: httpx.Client(transport=httpx.MockTransport(refuse)))
 
 
 @pytest.fixture(autouse=True)

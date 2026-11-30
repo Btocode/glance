@@ -69,7 +69,7 @@ def test_rows_carry_the_model():
 def test_backend_list_reports_models(rig):
     reply = rig.send("backend_list")
     assert reply["models"] == {"claude": "haiku", "codex": "gpt-6-luna", "gemini": "flash-lite",
-                               "opencode": "", "api": API_DEFAULT_MODEL}
+                               "opencode": "", "api": API_DEFAULT_MODEL, "local": ""}
 
 
 def test_backend_model_set_and_default(rig):

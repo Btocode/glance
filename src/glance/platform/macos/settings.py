@@ -325,7 +325,7 @@ class SettingsWindow:
                 use = page.button("Use", lambda n=name: self._bg(
                     lambda: self.services.use_backend(n), lambda _r: self._refresh_backends()))
             controls.append(use)
-            page.row(TITLES[name], sm.backend_status(states.get(name)) if info else
+            page.row(TITLES[name], sm.backend_status(states.get(name), name) if info else
                      "Checking…", controls, self._errors.get(f"backend.models.{name}"))
         page.heading("API key")
         self._field(page, "ai", sm.API_PROVIDER)

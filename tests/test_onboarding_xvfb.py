@@ -36,10 +36,12 @@ def test_window_shows_state_command_and_notes_without_blocking(probe):
     for cmd in ("claude", "codex login", "gemini", "opencode auth login",
                 "glance backend set-key"):
         assert cmd in texts
-    assert probe["test_note_count"] == 5
+    assert probe["test_note_count"] == 6
     assert any(t.endswith("under its own terms.") for t in texts)
-    # claude ready, codex signed out, gemini unknown, opencode not installed, api signed out
-    assert probe["use_sensitive"] == [True, False, True, False, False]
+    # claude ready, codex signed out, gemini unknown, opencode not installed, api signed out,
+    # local not running
+    assert probe["use_sensitive"] == [True, False, True, False, False, False]
+    assert "Runs on this computer; your text never leaves it." in texts
 
 
 def test_test_button_reports_pass_and_fail(probe):
@@ -72,6 +74,8 @@ def test_tray_backend_menu(probe):
         "Claude: run `claude` and log in", "Codex: run `codex login`",
         "Gemini: run `gemini` to authenticate (or use an API key)",
         "OpenCode: run `opencode auth login`", "API key: run `glance backend set-key`",
+        ("Local (Ollama): start Ollama and run `ollama pull llama3.2` (or LM Studio's local "
+         "server)"),
         "Connect an AI…"]
     assert probe["menu_ready"] == ["Claude", "Set up…"]
     assert probe["menu_active"] == ["Claude"]

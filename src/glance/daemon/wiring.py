@@ -113,11 +113,14 @@ def hotkeys_status(grabbed: Iterable[str], configured: Iterable[str]) -> dict[st
 
 
 def configure_api(pools: Iterable[Mapping[str, Any]], backend_cfg: Any) -> bool:
-    """Hand the current `backend.api_*` settings to every live api instance (main and
-    speculative); True when they changed, so the caller re-checks health. A bad provider is
-    logged and the old settings stay."""
+    """Hand the current `backend.api_*` settings to every live api instance and
+    `backend.local_url` to every local one (main and speculative); True when they changed,
+    so the caller re-checks health. A bad provider is logged and the old settings stay."""
     changed = False
     for pool in pools:
+        local = pool.get("local")
+        if local is not None and hasattr(local, "set_url"):
+            changed |= local.set_url(getattr(backend_cfg, "local_url", ""))
         api = pool.get("api")
         if api is None or not hasattr(api, "configure"):
             continue

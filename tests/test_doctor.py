@@ -437,16 +437,16 @@ def test_cli_doctor_runs_fix_with_skip_and_json(home, monkeypatch, capsys):
 def test_default_healths_builds_every_backend(monkeypatch):
     """Regression: a wrong class name made default_healths raise, so doctor said
     "No AI connected" while `claude auth status` reported loggedIn."""
-    from glance.backends import api, claude, codex, gemini, keystore, opencode
+    from glance.backends import api, claude, codex, gemini, keystore, local, opencode
     from glance.backends.base import Health
 
     signed_in = lambda self: Health(True, True, "signed in")
     for cls in (claude.ClaudeBackend, codex.CodexBackend, gemini.GeminiBackend,
-                opencode.OpencodeBackend, api.ApiBackend):
+                opencode.OpencodeBackend, api.ApiBackend, local.LocalBackend):
         monkeypatch.setattr(cls, "health", signed_in)
     monkeypatch.setattr(keystore.SecretKeyStore, "__init__", lambda self: None)
     assert checks_mod.default_healths() == dict.fromkeys(
-        ("claude", "codex", "gemini", "opencode", "api"), True)
+        ("claude", "codex", "gemini", "opencode", "api", "local"), True)
 
 
 def test_default_healths_one_broken_backend_keeps_the_others(monkeypatch):
@@ -578,7 +578,7 @@ def test_shell_extension_in_disabled_extensions_is_not_enabled_and_fix_clears_it
 def test_default_healths_asks_all_at_once_and_reports_a_timeout(monkeypatch):
     import time
 
-    from glance.backends import api, claude, codex, gemini, keystore, opencode
+    from glance.backends import api, claude, codex, gemini, keystore, local, opencode
     from glance.backends.base import Health
 
     def slow(self):
@@ -590,7 +590,7 @@ def test_default_healths_asks_all_at_once_and_reports_a_timeout(monkeypatch):
         return Health(True, True, "signed in")
 
     for cls in (claude.ClaudeBackend, codex.CodexBackend, opencode.OpencodeBackend,
-                api.ApiBackend):
+                api.ApiBackend, local.LocalBackend):
         monkeypatch.setattr(cls, "health", slow)
     monkeypatch.setattr(gemini.GeminiBackend, "health", stuck)  # a cold node start
     monkeypatch.setattr(keystore.SecretKeyStore, "__init__", lambda self: None)
@@ -599,7 +599,7 @@ def test_default_healths_asks_all_at_once_and_reports_a_timeout(monkeypatch):
     took = time.monotonic() - start
     assert took < 1.5  # 4 x 0.3 s in parallel, the stuck one cut off at 0.8 s
     assert out == {"claude": True, "codex": True, "gemini": None, "opencode": True,
-                   "api": True}
+                   "api": True, "local": True}
 
 
 def test_backend_check_names_a_backend_that_timed_out(home):
