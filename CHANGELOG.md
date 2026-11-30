@@ -9,9 +9,38 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+
 ### Added
+- Tell Glance: press Super+Alt+T (⌃⌥T on macOS) and type what you want ("formal",
+  "shorter", "translate to Spanish", "explain", "fix grammar", "reply politely declining",
+  or any instruction). It acts on the selected text, or on the field you are typing in;
+  suggestion chips under the entry show what you can ask.
 - Formal and Diplomatic tones: in the icon's toolbar, the Glance Assistant, the selection
   bar's ⋯ row and `glance rewrite --tone`. The Super+Alt+1-4 tones are unchanged.
+- Your voice: a short note on how you write (Settings ▸ AI ▸ Your writing, or
+  `glance voice set …`); every tone rewrite and drafted reply follows it. Glance never
+  learns it from what you type.
+- Saved tones: after "Rewrite as…", "Save as a tone" keeps the instruction under a short
+  name. It shows after the built-in tones in the Glance Assistant, on the icon toolbar and
+  in the selection bar's ⋯ row. Remove it in Settings or with `glance tones delete NAME`.
+- Selection bar ⋯ ▸ Reply…: drafts a reply to the selected message, with an optional hint
+  of what to say.
+- Local AI: `glance backend use local` (or `ollama`) runs Glance on a model on your own
+  computer through Ollama or LM Studio, with no key; your text never leaves the machine.
+  It picks one of your installed models (`glance backend model local <name>` to choose);
+  Glance Shot images go to it only if the model can read them. See docs/local-ai.md.
+- Other languages: text in Spanish, French, German, Portuguese, Italian, Dutch, Bangla,
+  Hindi, Arabic, Urdu, Russian, Chinese, Japanese, Korean and more is detected locally and
+  checked by the AI in its own language (never translated), instead of being marked up by
+  the English-only local checker. Without an AI, Glance says so. `[general]
+  check_languages = "english"` (Settings ▸ Other languages) checks everything as English.
+- `glance doctor --last [--json]` explains why the typing icon or the selection mark did
+  not show up in the app you just used (keyboard selection, terminal, private field,
+  paused, no AI, an app hiding its text fields…) and what to do about it. Reason codes
+  only, never any text.
+- A welcome tour on the first start (a notification on GNOME Wayland); the tray's
+  "How to use Glance…" opens it again, with the keyboard shortcuts.
 - `glance start` starts Glance again after Quit in the tray (systemd user unit on Linux, the
   login agent on macOS) and waits until it answers.
 - Glance Shot ▸ Translate ▸ Other…: the language is typed in the card, not in a window of
@@ -29,10 +58,8 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 - Glance Shot starts as a slim floating toolbar beside the region, like the selection bar;
   it grows into the card under that toolbar only when there is something to show, and the
   toolbar never moves. Ask is typed in the card itself instead of a window of its own.
-
-### Changed
 - The selection bar is shorter: Explain, Summarize, Translate, Copy and ⋯ (Translate to…,
-  tones). Fix grammar, Rewrite… and Reply… are gone from it (Super+Alt+A still rewrites).
+  Reply…, tones). Fix grammar and Rewrite… are gone from it (Super+Alt+A still rewrites).
 
 ### Fixed
 - On GNOME, a Super+<one key> shortcut (Super+S) is refused with a clear reason: GNOME opens
@@ -169,7 +196,8 @@ The first public version, for Linux on X11.
   systemd user unit.
 - MIT licence, contributing guide, code of conduct and security policy.
 
-[Unreleased]: https://github.com/Btocode/glance/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Btocode/glance/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Btocode/glance/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Btocode/glance/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Btocode/glance/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Btocode/glance/commit/597c07d

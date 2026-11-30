@@ -36,10 +36,13 @@ Translate), Glance Shot (Text, Explain, Ask, Mark) and Settings.
 ## What it does
 
 - **Fixes spelling and grammar in any app.** Chat, mail in the browser, editors, terminals. Grammar runs on your computer.
-- **Changes the tone.** Friendlier, more direct, shorter, more professional, or "Rewrite as…" (needs an AI).
-- **Works on selected text.** Select text anywhere, then Explain, Summarize, Translate or Copy it.
+- **Changes the tone.** Friendlier, more direct, shorter, professional, formal, diplomatic, or "Rewrite as…" in your own words, which you can save as a tone of your own (needs an AI).
+- **Tell Glance.** Press <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> and type what you want: "formal", "translate to Spanish", "reply politely declining".
+- **Works on selected text.** Select text anywhere, then Explain, Summarize, Translate or Copy it; ⋯ drafts a reply.
+- **Sounds like you.** Write a short note on how you write ("Your voice" in Settings) and every rewrite follows it.
+- **Many languages.** Spanish, Bangla, German, Arabic, Hindi, Chinese and more are checked in their own language by the AI.
 - **Glance Shot.** Pick a screen region, then copy it, save it, pull the text out of it, or ask the AI to explain it.
-- **Your AI, or none.** Use the `claude`, `codex`, `gemini` or `opencode` you already signed in to, or an API key. Grammar works offline without any.
+- **Your AI, or none.** Use the `claude`, `codex`, `gemini` or `opencode` you already signed in to, an API key, or a local model through Ollama or LM Studio that keeps everything on your computer. Grammar works offline without any.
 - **Private by design.** Text goes to an AI only if you connect one, and secrets are removed first.
 
 ## Install
@@ -67,15 +70,18 @@ Optional. Grammar fixes work without it. Tones, rewrites, Explain and Translate 
 
 Claude is the best tested. Codex, Gemini and OpenCode are experimental.
 
+**Fully offline:** install [Ollama](https://ollama.com), run `ollama pull llama3.2`, then `glance backend use local`. No key, and your text never leaves the computer. See [docs/local-ai.md](docs/local-ai.md).
+
 ## How to use
 
 1. Type in any text field. A small Glance icon appears at the end of the line.
 2. Press <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd> (⌃⌥G on a Mac) to check. The corrected text shows in a strip under the field.
 3. Press <kbd>Alt</kbd>+<kbd>Enter</kbd> to put it in. One <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it. Plain <kbd>Enter</kbd> is never taken.
-4. Rest the pointer on the icon, or right-click it, for tones (Friendlier, Direct, Shorter, Professional) and "Rewrite…".
+4. Rest the pointer on the icon, or right-click it, for tones (Friendlier, Direct, Shorter, Professional, Formal, Diplomatic) and "Rewrite…".
 5. Select text in any app and click the Glance mark that appears: Explain, Translate and more.
-6. Press <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> (⌃⌥C) for Glance Shot.
-7. Tray or menu bar icon → **Features** switches things on and off, including checking as you type and **Fluent corrections** (the suggestion may reword a sentence a little to make it grammatical, keeping your meaning, names and code; the strip then says "Fluent").
+6. Or press <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> (⌃⌥T) and tell Glance what to do with the selection or the field.
+7. Press <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> (⌃⌥C) for Glance Shot.
+8. Tray or menu bar icon → **Features** switches things on and off, including checking as you type and **Fluent corrections** (the suggestion may reword a sentence a little to make it grammatical, keeping your meaning, names and code; the strip then says "Fluent").
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/strip-dark.png">
@@ -93,12 +99,13 @@ Claude is the best tested. Codex, Gemini and OpenCode are experimental.
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> | ⌃⌥F | Fix all safe grammar |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>Z</kbd> | ⌃⌥Z | Undo the last Glance change |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> | ⌃⌥A | Act on the selected text |
+| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> | ⌃⌥T | Tell Glance what to do (type it) |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> | ⌃⌥C | Glance Shot (in the picker: Enter is the whole screen, Space the window, Esc cancels) |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd> | ⌃⌥⏎ | Ask for a completion (shown as ghost text, <kbd>Tab</kbd> takes it) |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> | ⌃⌥P | Pause or resume |
 | <kbd>Esc</kbd> | Esc | Close the strip and the panel |
 
-The tray's **Keyboard shortcuts…** shows them as set on your computer. Change any in `[general.hotkeys]`. None clashes with a desktop shortcut; see [docs/shortcuts.md](docs/shortcuts.md).
+The tray's **How to use Glance…** shows them as set on your computer. Change any in `[general.hotkeys]`. None clashes with a desktop shortcut; see [docs/shortcuts.md](docs/shortcuts.md).
 
 ## Update and uninstall
 
@@ -120,6 +127,7 @@ Start with `glance doctor`. It checks everything and says what to do. `glance do
 | Problem | Fix |
 | --- | --- |
 | Nothing happens | Run `glance doctor --fix`. |
+| The icon or mark didn't show in an app | Run `glance doctor --last` right after: it says why, and what to do. |
 | "Connect an AI" | Log in to `claude` (or another AI, see above). Grammar still works. |
 | No icon on GNOME Wayland | Log out and back in once. |
 | macOS: no icon or suggestions | Switch on Accessibility for `python3.12`, then `launchctl kickstart -k gui/$(id -u)/io.github.btocode.glance`. |
