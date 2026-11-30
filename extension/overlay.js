@@ -958,11 +958,22 @@ export class Overlay {
         return button;
     }
 
+    // The cards in rows of at most CARDS_PER_ROW (look.card_rows): the user's saved tones
+    // wrap onto a second row; a shorter last row keeps the cards' width.
     _cards(chips) {
-        const row = hbox({style: 'spacing: 8px;'});
-        for (const chip of chips)
-            row.add_child(this._card(chip));
-        return row;
+        const perRow = this._scene?.cards_per_row ?? 6;
+        const columns = Math.min(perRow, chips.length);
+        const column = vbox({style: 'spacing: 8px;'});
+        for (let i = 0; i < chips.length; i += perRow) {
+            const row = hbox({style: 'spacing: 8px;'});
+            const cards = chips.slice(i, i + perRow);
+            for (const chip of cards)
+                row.add_child(this._card(chip));
+            for (let n = cards.length; n < columns; n++)
+                row.add_child(new St.Widget({x_expand: true}));
+            column.add_child(row);
+        }
+        return column;
     }
 
     // "Rewrite as… e.g. make it a bullet list" with the return key: a click opens the entry.

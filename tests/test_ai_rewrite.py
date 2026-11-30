@@ -69,7 +69,8 @@ class NoOverrides:
 class Rig:
     """Controller + supervisor + coordinator. `hold` keeps rewrites open until `finish()`."""
 
-    def __init__(self, tmp_path, choice="claude", hold=False, speculate=None, deltas=None):
+    def __init__(self, tmp_path, choice="claude", hold=False, speculate=None, deltas=None,
+                 **ai_kw):
         self.clock = FakeClock()
         self.cfg = Config(backend=BackendCfg(choice=choice, speculate=speculate))
         self.battery = False
@@ -96,7 +97,7 @@ class Rig:
             self.c, self.sup, AudienceResolver(BUILTIN, DEFAULT_RULES, NoOverrides()),
             LruCache(), self.clock, self.bg, overlay=self.overlay,
             rich=lambda s: is_rich_editor(s.wm_class, self.cfg),
-            writeback=lambda s: self.cfg.app(s.wm_class).writeback)
+            writeback=lambda s: self.cfg.app(s.wm_class).writeback, **ai_kw)
         self.ai.attach()
 
     def open(self, s=None):

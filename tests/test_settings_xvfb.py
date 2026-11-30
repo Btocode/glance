@@ -51,6 +51,8 @@ def test_every_section_draws(probe):
                   "Monthly cost limit (US$)", "Details…"):
         assert label in probe["texts_ai"]
     assert any(t.startswith("Today: 26 calls") for t in probe["texts_ai"])
+    for label in ("Your writing", "Your voice", "Pirate", "make it sound like a pirate"):
+        assert label in probe["texts_ai"]
     assert "Take a Glance Shot (capture a region)" in probe["texts_shortcuts"]
     assert "keepassxc" in probe["texts_apps"] and "slack" in probe["texts_apps"]
     assert "Pages Glance never reads" in probe["texts_privacy"]

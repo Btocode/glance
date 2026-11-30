@@ -127,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
         thread_runner,
         tone_hotkeys,
     )
+    from glance.features.my_tones import saver as tone_saver
     from glance.grammar.harper_native import make_client as make_grammar_client
     from glance.ipc import Conn, JsonLineServer
     from glance.platform.macos.ax_trust import STATE_FILE as AX_STATE_FILE
@@ -271,7 +272,8 @@ def main(argv: list[str] | None = None) -> int:
         controller, clock, current_config, run_ai, overlay, detector, backends,
         speculative, usage_path(), overrides, on_battery,
         lambda e: reporter.invalid(e, startup=True),
-        on_status_changed=lambda _status: setup.update_tray())
+        on_status_changed=lambda _status: setup.update_tray(),
+        save_tone=tone_saver(config_path, watcher.reload))
     setup = AiSetup(ai_supervisor, current_config, keys, run_ai, clock.post,
                     lambda **kw: SetupNotice(notifier, **kw), tray, update_config, config_path)
     usage_window: list[Any] = []

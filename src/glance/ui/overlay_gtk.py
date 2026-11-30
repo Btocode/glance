@@ -1556,10 +1556,17 @@ class GtkOverlay:
         return button
 
     def _cards(self, chips: tuple[ToneChip, ...], loading: bool = False) -> Gtk.Widget:
-        row = Gtk.Box(spacing=8, homogeneous=True)
-        for chip in chips:
-            row.pack_start(self._card(chip, loading), True, True, 0)
-        return row
+        """The cards in rows (`look.card_rows`); a shorter last row keeps the cards' width."""
+        rows = look.card_rows(chips)
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        for cards in rows:
+            row = Gtk.Box(spacing=8, homogeneous=True)
+            for chip in cards:
+                row.pack_start(self._card(chip, loading), True, True, 0)
+            for _ in range(len(rows[0]) - len(cards)):
+                row.pack_start(Gtk.Box(), True, True, 0)
+            column.pack_start(row, False, False, 0)
+        return column
 
     def _rewrite_as(self) -> Gtk.Widget:
         """"Rewrite as… e.g. make it a bullet list" with the return key: a click opens the

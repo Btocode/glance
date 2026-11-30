@@ -27,6 +27,7 @@ from glance.daemon.cache import LruCache, cache_key
 from glance.daemon.controller import Controller
 from glance.daemon.rewrite import RewriteOutcome, partial_text, rewrite_text
 from glance.diffing import DiffOp, word_diff
+from glance.features import my_tones
 from glance.features.sharpener import blanks
 from glance.grammar.corrections import CORRECTION_KINDS, ai_kind
 from glance.grammar.issues import Issue
@@ -184,10 +185,12 @@ def _tone_key(tone: str, custom: str | None) -> str:
     return f"{CUSTOM}:{custom}" if tone == CUSTOM else tone
 
 
-def _label(rw: _Rewrite) -> str:
-    """The name of a rewrite's tone, as "Suggested" shows it beside itself."""
+def _label(rw: _Rewrite, saved: tuple[Any, ...] = ()) -> str:
+    """The name of a rewrite's tone, as "Suggested" shows it beside itself: a saved tone's
+    own name for its instruction."""
     if rw.tone == CUSTOM:
-        return "Your rewrite"
+        mine = my_tones.with_instruction(saved, rw.custom)
+        return mine.name if mine is not None else "Your rewrite"
     spec = TONES.get(rw.tone)
     return spec.label if spec is not None else rw.tone
 
@@ -287,6 +290,9 @@ class AiCoordinator:
         correction: Callable[[], str] = lambda: "minimal",
         checker: Callable[[], str] = lambda: "local",
         language_of: Callable[[str], Language | None] = lambda t: None,
+        voice: Callable[[], str] = lambda: "",
+        saved_tones: Callable[[], tuple[Any, ...]] = lambda: (),
+        save_tone: Callable[[str, str], Any] | None = None,
     ) -> None:
         self._c = controller
         self._supervisor = supervisor
@@ -303,6 +309,9 @@ class AiCoordinator:
         self._checker = checker  # `[general] checker`: "ai" or "local"
         # The language of a text confidently not English (None: English or unsure)
         self._language_of = language_of
+        self._voice = voice  # `[style] voice`: the user's note on how they write
+        self._saved = saved_tones  # `[[my_tone]]`: (config.MyTone, ...)
+        self._save_tone = save_tone  # (name, instruction): writes a `[[my_tone]]`
         self._ai = "off"  # off (not known yet) | ok | none | limit
         self._probing = False
         self._overrides: dict[str, str] = {}  # context key -> profile name, this session
@@ -496,7 +505,8 @@ class AiCoordinator:
         rw = self._current_rewrite()
         if rw is not None:
             panel = replace(panel, preview=rw.shown, preview_state=rw.state,
-                            can_apply=self._can_apply(rw), preview_label=_label(rw))
+                            can_apply=self._can_apply(rw),
+                            preview_label=_label(rw, self._saved_tones()))
             banner = self._banner(rw)
             if banner is not None:
                 panel = replace(panel, banner=banner)
@@ -547,12 +557,24 @@ class AiCoordinator:
         made = self._made if self._made_for is not None and self._made_for == self._target() \
             else {}
         out = []
+        saved = self._saved_tones()
+        mine = None if rw is None or rw.tone != CUSTOM else \
+            my_tones.with_instruction(saved, rw.custom)
         for chip in chips:
-            if rw is not None and rw.key == chip.key:
+            tone = my_tones.find(saved, chip.key)
+            if tone is not None:  # a saved tone: the custom rewrite of its instruction
+                key = _tone_key(CUSTOM, tone.instruction)
+                if rw is not None and rw.key == key:
+                    text = None if rw.shown is None else \
+                        "".join(op.text for op in rw.shown if op.kind != "del")
+                    chip = replace(chip, preview=text, state=rw.state, selected=True)
+                elif key in made and made[key].text is not None:
+                    chip = replace(chip, preview=made[key].text, state="ready")
+            elif rw is not None and rw.key == chip.key:
                 text = None if rw.shown is None else \
                     "".join(op.text for op in rw.shown if op.kind != "del")
                 chip = replace(chip, preview=text, state=rw.state, selected=True)
-            elif rw is not None and chip.key == CUSTOM and rw.tone == CUSTOM:
+            elif rw is not None and chip.key == CUSTOM and rw.tone == CUSTOM and mine is None:
                 chip = replace(chip, selected=True)
             elif chip.key in made and made[chip.key].text is not None:
                 chip = replace(chip, preview=made[chip.key].text, state="ready")
@@ -855,13 +877,64 @@ class AiCoordinator:
     # ------------------------------------------------------------------ tone chips
 
     def tone_chips(self) -> tuple[ToneChip, ...]:
-        """The chips of the focused field's profile (hotkeys 1-4), then "Rewrite as…"."""
+        """The chips of the focused field's profile (hotkeys 1-4), the user's saved tones,
+        "Save as a tone" while a "Rewrite as…" rewrite not saved yet is on show, then
+        "Rewrite as…"."""
         r = self._resolved
         if r is None:
             return ()
         chips = [ToneChip(key, TONES[key].label, n if n <= HOTKEY_CHIPS else None)
                  for n, key in enumerate(r.profile.chips, start=1) if key in TONES]
+        saved = self._saved_tones()
+        chips += [ToneChip(my_tones.key(t), t.name, None) for t in saved]
+        offer = self._save_offer()
+        if offer is not None:
+            chips.append(ToneChip(my_tones.SAVE_KEY, my_tones.SAVE_LABEL, None,
+                                  preview=f"As “{my_tones.default_name(offer)}”",
+                                  state="ready"))
         return (*chips, ToneChip(CUSTOM, TONES[CUSTOM].label, None))
+
+    def _saved_tones(self) -> tuple[Any, ...]:
+        try:
+            return tuple(self._saved() or ())
+        except Exception:  # noqa: BLE001 - saved tones are a nicety
+            return ()
+
+    def _voiced(self, ctx: Any) -> Any:
+        """`ctx` with the user's voice note (`[style] voice`), for a rewrite."""
+        try:
+            voice = (self._voice() or "").strip()
+        except Exception:  # noqa: BLE001 - no note then
+            voice = ""
+        return replace(ctx, voice=voice) if voice else ctx
+
+    def _save_offer(self) -> str | None:
+        """The instruction "Save as a tone" would save: that of the "Rewrite as…" rewrite on
+        show, once it is made, when it is not a saved tone already."""
+        rw = self._current_rewrite()
+        if (self._save_tone is None or rw is None or rw.tone != CUSTOM or not rw.custom
+                or rw.state != "ready"
+                or my_tones.with_instruction(self._saved_tones(), rw.custom) is not None):
+            return None
+        return rw.custom
+
+    def save_custom(self) -> None:
+        """"Save as a tone": ask for a short name (Enter alone keeps the default, the
+        instruction's first words), then keep the instruction as a `[[my_tone]]`."""
+        instruction = self._save_offer()
+        if instruction is None or self._overlay is None or self._save_tone is None:
+            return
+        default = my_tones.default_name(instruction)
+        save = self._save_tone
+
+        def answered(text: str, _focus_returned: bool) -> None:
+            try:
+                save(my_tones.clean_name(text) or default, instruction)
+            except Exception as e:  # noqa: BLE001 - the panel stays as it is
+                log_event("tone_save_failed", kind=type(e).__name__)
+            self._c.refresh()
+
+        self._overlay.ask_text(f"Name this tone (Enter: “{default}”)", answered)
 
     def preview(self, tone: str, custom: str | None = None) -> None:
         """Show the rewrite of the focused field's text in `tone` (selected: a click).
@@ -920,25 +993,43 @@ class AiCoordinator:
         if tone == CUSTOM:
             self.ask_custom()
             return
+        if tone == my_tones.SAVE_KEY:
+            self.save_custom()
+            return
         rw = self._current_rewrite()
+        mine = my_tones.find(self._saved_tones(), tone)
+        if mine is not None:  # a saved tone: "Rewrite as…" with its instruction
+            if rw is not None and rw.key == _tone_key(CUSTOM, mine.instruction):
+                self.deselect()
+            else:
+                self.preview(CUSTOM, mine.instruction)
+            return
         if rw is not None and rw.key == tone:
             self.deselect()
         else:
             self.preview(tone)
 
     def icon_tones(self) -> tuple[str, ...]:
-        """The tones the status icon's toolbar offers: the focused field's profile's."""
+        """The tones the status icon's toolbar offers: the focused field's profile's, then
+        the saved ones (`my:<name>`; the toolbar shows the first, ⋯ has them all)."""
         r = self._resolved
-        return () if r is None else tuple(k for k in r.profile.chips if k in TONES)
+        if r is None:
+            return ()
+        return (*(k for k in r.profile.chips if k in TONES),
+                *(my_tones.key(t) for t in self._saved_tones()))
 
     def strip_tone(self, tone: str) -> None:
         """A tone on the status icon's toolbar: its rewrite (one call, or the one made
         earlier for this exact text) in the strip, the changes highlighted. Use (Alt+Enter)
         applies it, Esc closes it; nothing is applied before that."""
         s = self._c.current
-        if s is None or s.gated or tone not in TONES or tone == CUSTOM:
+        mine = my_tones.find(self._saved_tones(), tone)
+        if s is None or s.gated or (mine is None and (tone not in TONES or tone == CUSTOM)):
             return
-        self.preview(tone)
+        if mine is not None:
+            self.preview(CUSTOM, mine.instruction)
+        else:
+            self.preview(tone)
         if self._current_rewrite() is not None:
             self._c.open_preview()
 
@@ -948,7 +1039,7 @@ class AiCoordinator:
         rw = self._current_rewrite()
         if rw is None or s.gated:
             return None
-        label = _label(rw)
+        label = _label(rw, self._saved_tones())
         shown = rw.shown or ()
         segments = tuple(Segment(op.text, op.kind == "ins") for op in shown if op.kind != "del")
         changes = sum(1 for n, op in enumerate(shown) if op.kind != "eq" and (
@@ -1122,7 +1213,8 @@ class AiCoordinator:
                         rw.last_render = now
                         self._clock.post(lambda: self._render_partial(rw, shielded, w0, w1))
 
-                ctx = self._resolver.ctx(s, r, mixed_language=bool(self._language(text)))
+                ctx = self._voiced(self._resolver.ctx(
+                    s, r, mixed_language=bool(self._language(text))))
                 outcome = rewrite_text(self._supervisor, text, rw.tone, ctx, rw.custom,
                                        on_delta, rich=rich, window=(w0, w1))
             except Exception as e:  # noqa: BLE001 - the preview must always leave "loading"
@@ -1273,7 +1365,8 @@ class AiCoordinator:
             try:
                 if not (self._supervisor.speculate() and self._supervisor.auto_allowed()):
                     return out
-                ctx = self._resolver.ctx(s, r, mixed_language=bool(self._language(text)))
+                ctx = self._voiced(self._resolver.ctx(
+                    s, r, mixed_language=bool(self._language(text))))
                 for tone in tones:
                     if job.cancelled:
                         break

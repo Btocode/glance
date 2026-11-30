@@ -135,7 +135,8 @@ def scene(tokens: dict[str, str], window: dict[str, Any] | None, *,
     return {"v": 1, "tokens": dict(tokens), "window": window_ref(window), "status": status,
             "strip": strip, "panel": panel, "ghost": ghost, "selmark": selmark,
             "sizes": dict(sizes or {}),
-            "ask_placeholder": ASK_PLACEHOLDER, "look": LOOK}
+            "ask_placeholder": ASK_PLACEHOLDER, "cards_per_row": look.CARDS_PER_ROW,
+            "look": LOOK}
 
 
 # What the extension draws with besides the tokens: the brand mark's files and its glow's

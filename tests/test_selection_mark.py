@@ -218,8 +218,9 @@ def test_click_opens_the_bar_with_its_actions(b):
     assert [a.key for a in v.actions] == ["explain", "summarize", "translate", "copy", "more"]
     assert v.translate_to == "English" and v.hint == "Super+Alt+A"
     b.bar.toggle_more()
-    assert b.overlay.selmark.more[0].key == "translate_to"
-    assert all(a.key.startswith("tone:") for a in b.overlay.selmark.more[1:])
+    more = b.overlay.selmark.more
+    assert [a.key for a in more[:2]] == ["translate_to", "reply"]  # Reply… under ⋯ only
+    assert all(a.key.startswith("tone:") for a in more[2:])
 
 
 def test_window_change_hides(b):
@@ -441,7 +442,7 @@ def test_copy_and_rewrite(b):
 def test_a_tone_from_more_rewrites(b):
     _bar(b)
     b.bar.toggle_more()
-    tone = b.overlay.selmark.more[1].key
+    tone = b.overlay.selmark.more[2].key
     b.rig.backend.deltas = ("Numbers look fine.",)
     b.bar.act(tone)
     (call,) = [c for c in b.rig.backend.calls if c.kind == "rewrite"]
@@ -622,3 +623,47 @@ def test_translate_to_other_language(b):
     done("  Swahili ", True)
     assert b.remembered == [("selection.translate_to", "Swahili")]
     assert b.overlay.panel.result.title == "Translate to Swahili"
+
+
+def test_reply_from_more_drafts_with_the_hint_on_stdin(b):
+    _bar(b, "Can you send the report by Friday?")
+    b.bar.toggle_more()
+    reply = next(a for a in b.overlay.selmark.more if a.key == "reply")
+    assert reply.label == "Reply…"
+    assert "reply" not in [a.key for a in b.overlay.selmark.actions]  # not in the main row
+    b.rig.backend.deltas = ("Yes, Friday works.",)
+    b.bar.act("reply")
+    b.overlay.asked[-1][1]("say yes", True)
+    (call,) = [c for c in b.rig.backend.calls if c.kind == "rewrite"]
+    assert call.tone == "reply" and call.custom == "say yes"
+    r = b.overlay.panel.result
+    assert r.title == "Reply" and r.text == "Yes, Friday works." and not r.can_replace
+    b.bar.copy_result()
+    assert b.overlay.clipboard[-1] == "Yes, Friday works."
+
+
+def test_saved_tones_follow_the_built_in_ones_under_more(b):
+    from glance.config import MyTone
+
+    b.rig.cfg = replace(b.rig.cfg, my_tones=(MyTone("Pirate", "make it sound like a pirate"),))
+    _bar(b)
+    b.bar.toggle_more()
+    keys = [a.key for a in b.overlay.selmark.more]
+    assert keys[-1] == "tone:my:Pirate"
+    assert b.overlay.selmark.more[-1].label == "Pirate"
+    b.rig.backend.deltas = ("Arr, numbers be fine.",)
+    b.bar.act("tone:my:Pirate")
+    (call,) = [c for c in b.rig.backend.calls if c.kind == "rewrite"]
+    assert call.tone == "custom" and call.custom == "make it sound like a pirate"
+    assert b.overlay.panel.result.title == "Rewrite: Pirate"
+
+
+def test_voice_goes_with_a_reply_in_the_ctx(b):
+    from glance.config import StyleCfg
+
+    b.rig.cfg = replace(b.rig.cfg, style=StyleCfg(voice="British spelling"))
+    _bar(b, "Can you send the report by Friday?")
+    b.bar.act("reply")
+    b.overlay.asked[-1][1]("", True)
+    (call,) = [c for c in b.rig.backend.calls if c.kind == "rewrite"]
+    assert call.ctx.voice == "British spelling"

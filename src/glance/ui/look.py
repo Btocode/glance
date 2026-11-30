@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 from html import escape
+from typing import Any
 
 from glance.ui.hotkeys import parse_chord
 from glance.ui.strip_model import Segment
@@ -130,6 +131,15 @@ def subline(mode: str, has_tones: bool, origin: str | None = None) -> str:
 CARD_HINT = "Click to preview"
 
 
+CARDS_PER_ROW = 6  # tone cards in one row of the panel; saved tones wrap to the next
+
+
+def card_rows(chips: tuple[Any, ...], per_row: int = CARDS_PER_ROW) -> tuple[tuple[Any, ...], ...]:
+    """The tone cards as rows of at most `per_row`: an audience's own tones fill the first
+    row, the user's saved tones (and "Save as a tone") wrap onto the next."""
+    return tuple(tuple(chips[i:i + per_row]) for i in range(0, len(chips), per_row))
+
+
 def card_skeleton(view_loading: bool, preview: str | None, state: str | None) -> bool:
     """A tone card shows a skeleton bar for its line while the check runs, until it has a
     rewrite of its own (or is being rewritten)."""
@@ -211,6 +221,11 @@ def tone_glyph(key: str) -> str:
     """The glyph for a tone chip: a heart for friendly, lines for concise, a bolt for direct,
     a briefcase for professional; a spark for any other tone an audience profile adds."""
     k = key.casefold()
+    if k == "save_tone":  # "Save as a tone" (features.my_tones.SAVE_KEY)
+        return "save"
+    if k.startswith("my:"):  # a saved tone: by its name, else the pen of "Rewrite as…"
+        name = k[3:]
+        return next((g for words, g in _TONE_GLYPHS if any(w in name for w in words)), "pen")
     for words, glyph in _TONE_GLYPHS:
         if any(w in k for w in words):
             return glyph

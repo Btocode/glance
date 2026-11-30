@@ -262,7 +262,8 @@ class SettingsWindow:
         elif f.kind == "choice":
             control = page.popup(f.choices, shown, done)
         else:
-            placeholder = {"money": "No limit", "model": "Default"}.get(f.kind, "")
+            placeholder = {"money": "No limit", "model": "Default",
+                           "note": sm.VOICE_PLACEHOLDER}.get(f.kind, "")
             control = page.field(str(shown), done, placeholder)
         controls = [control]
         if f.kind == "folder":
@@ -347,6 +348,15 @@ class SettingsWindow:
                 lambda: self.services.remove_key(provider), lambda _r: self._refresh_backends())))
         page.row("Key", "Saved in the Keychain." if saved else
                  "Goes to the Keychain; never shown again.", controls)
+        page.heading("Your writing")
+        self._field(page, "ai", sm.VOICE)
+        tones = m.my_tones()
+        if not tones:
+            page.text(sm.MY_TONES_HELP + " None yet.")
+        for tone in tones:
+            page.row(tone.name, tone.instruction, [page.button("Remove", lambda n=tone.name:
+                     self._apply("ai", "my_tone", m.delete_tone(n)))],
+                     self._errors.get("my_tone"))
         page.heading("Spending")
         self._field(page, "ai", sm.COST_LIMIT)
         s = sm.usage_summary(self._usage)

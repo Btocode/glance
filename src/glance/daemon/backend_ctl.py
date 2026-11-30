@@ -8,6 +8,7 @@ id (the caller adds it). Typed text and API keys are never logged.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -235,7 +236,9 @@ class BackendControl:
             return
 
         def work() -> dict[str, Any]:
-            outcome = rewrite_text(self._sup, text, tone, CLI_CTX)
+            voice = getattr(getattr(self._cfg(), "style", None), "voice", "") or ""
+            ctx = replace(CLI_CTX, voice=voice.strip()) if voice.strip() else CLI_CTX
+            outcome = rewrite_text(self._sup, text, tone, ctx)
             if outcome.text is None:
                 return _fail(outcome.reason or "failed")
             return {"ok": True, "text": outcome.text}

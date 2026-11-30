@@ -428,6 +428,72 @@ def _features(name: str | None, state: str | None) -> int:
     return 0
 
 
+def _voice(action: str, words: list[str]) -> int:
+    """`glance voice [show | set TEXT | clear]`: the "Your voice" note (`[style] voice`).
+    `set -` reads the note from stdin. Written directly (keeping the file's layout); a
+    running glanced picks it up within a second."""
+    from glance.config import (
+        VOICE_MAX_CHARS,
+        ConfigError,
+        load_config,
+        update_config,
+        validate_text,
+    )
+    from glance.paths import config_path
+
+    path = config_path()
+    if action == "show":
+        try:
+            voice = load_config(path).style.voice
+        except ConfigError as e:
+            print(f"glance: {e}", file=sys.stderr)
+            return 1
+        print(voice if voice.strip() else "(no voice note: rewrites use none)")
+        return 0
+    text = None
+    if action == "set":
+        text = (sys.stdin.read() if words == ["-"] else " ".join(words)).strip()
+        if not text:
+            print("glance: the note is empty (use `glance voice clear` to remove it)",
+                  file=sys.stderr)
+            return 2
+        if len(text) > VOICE_MAX_CHARS:
+            print(f"glance: at most {VOICE_MAX_CHARS} characters", file=sys.stderr)
+            return 2
+    try:
+        update_config(path, ("style", "voice"), text, check=validate_text)
+    except (ConfigError, OSError) as e:
+        print(f"glance: could not write {path}: {e}", file=sys.stderr)
+        return 1
+    print("voice: set" if text else "voice: cleared")
+    return 0
+
+
+def _tones(action: str, name: str | None) -> int:
+    """`glance tones [list | delete NAME]`: the tones saved with "Save as a tone"."""
+    from glance.config import ConfigError, load_config
+    from glance.features.my_tones import delete_tone
+    from glance.paths import config_path
+
+    path = config_path()
+    try:
+        if action == "delete":
+            if not delete_tone(path, name or ""):
+                print(f"glance: no saved tone named {name!r}", file=sys.stderr)
+                return 1
+            print(f"deleted: {name}")
+            return 0
+        tones = load_config(path).my_tones
+    except (ConfigError, OSError) as e:
+        print(f"glance: {e}", file=sys.stderr)
+        return 1
+    if not tones:
+        print("No saved tones. After a “Rewrite as…”, choose “Save as a tone”.")
+    for t in tones:
+        print(f"{t.name}: {t.instruction}")
+    return 0
+
+
 def _settings(section: str | None) -> int:
     """Open the Settings window: in the running glanced (one window, its live config), else
     in this process on its own."""
@@ -523,7 +589,21 @@ def _main(argv: list[str] | None) -> int:
     fe.add_argument("state", nargs="?", choices=("on", "off"))
     se = sub.add_parser("settings", help="open the Settings window")
     se.add_argument("section", nargs="?", choices=SETTINGS_SECTIONS)
+    vo = sub.add_parser("voice", help="your voice: a note on how you write, for rewrites")
+    vo.add_argument("action", nargs="?", default="show", choices=("show", "set", "clear"))
+    vo.add_argument("text", nargs="*", help="with set: the note (- reads it from stdin)")
+    to = sub.add_parser("tones", help="list or delete the tones saved from Rewrite as…")
+    to.add_argument("action", nargs="?", default="list", choices=("list", "delete"))
+    to.add_argument("name", nargs="?")
     args = ap.parse_args(argv)
+    if args.cmd == "voice":
+        if (args.action == "set") != bool(args.text):
+            ap.error("usage: glance voice [show | set TEXT | clear]")
+        return _voice(args.action, args.text)
+    if args.cmd == "tones":
+        if (args.action == "delete") != (args.name is not None):
+            ap.error("usage: glance tones [list | delete NAME]")
+        return _tones(args.action, args.name)
     if args.cmd == "settings":
         return _settings(args.section)
     if args.cmd == "start":

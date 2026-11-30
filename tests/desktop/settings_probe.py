@@ -31,6 +31,13 @@ shot = "Super+Alt+x"
 
 [apps.slack]
 capture = true
+
+[style]
+voice = "Short, plain sentences"
+
+[[my_tone]]
+name = "Pirate"
+instruction = "make it sound like a pirate"
 """
 
 

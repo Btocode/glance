@@ -1350,10 +1350,12 @@ class MacOverlay:
         if not (cards or custom):
             return
         self._section(rows, look.TONE, look.tone_line(view.tone, view.tone_reason))
-        if cards:
-            n = len(cards)
+        if cards:  # in rows (`look.card_rows`): saved tones wrap onto the next one
+            lines = look.card_rows(cards)
+            n = len(lines[0])
             w = (rows.width - 8 * (n - 1)) / n
-            rows.run([self._chip(c, w, view.loading) for c in cards], gap=8)
+            for line in lines:
+                rows.run([self._chip(c, w, view.loading) for c in line], gap=8)
         if custom:
             rows.full(self._rewrite_as(rows.width), gap=8)
         rows.y += 4

@@ -302,8 +302,11 @@ class SelectionActions:
             resolved = self._resolver.resolve(_blank_view(m.window))
         except Exception:  # noqa: BLE001 - the tones are a nicety
             return ()
-        return tuple((k, TONES[k].label) for k in resolved.profile.chips
-                     if k in TONES and k != "custom")
+        from glance.features import my_tones
+
+        return (*((k, TONES[k].label) for k in resolved.profile.chips
+                  if k in TONES and k != "custom"),
+                *((my_tones.key(t), t.name) for t in self._cfg().my_tones))
 
     def _draw(self) -> None:
         m = self._mark
@@ -537,6 +540,17 @@ class SelectionActions:
         cfg = self._cfg()
         ctx = self._resolver.ctx(_blank_view(res.window),
                                  self._resolver.resolve(_blank_view(res.window)))
+        if cfg.style.voice.strip():  # "Your voice": rewrites and replies only (prompts.VOICED)
+            from dataclasses import replace as _with
+
+            ctx = _with(ctx, voice=cfg.style.voice.strip())
+        custom = None
+        if tone is not None:
+            from glance.features import my_tones
+
+            mine = my_tones.find(cfg.my_tones, tone)
+            if mine is not None:  # a saved tone: "Rewrite as…" with its instruction
+                tone, custom = "custom", mine.instruction
         text, max_words = res.text, cfg.ai.max_words
         replaces = action in sb.REPLACING or action == "fix_grammar"
 
@@ -544,7 +558,8 @@ class SelectionActions:
             try:
                 if tone is not None:
                     return rewrite_text(sup, text, tone, ctx,
-                                        instruction if tone == "custom" else None,
+                                        custom if custom is not None
+                                        else (instruction if tone == "custom" else None),
                                         window=word_window(text, 0, max_words))
                 return answer_text(sup, text, action, ctx, instruction, max_words=max_words,
                                    replaces=replaces)
@@ -774,9 +789,11 @@ def _title(action: str, tone: str | None, target: str, instruction: str | None =
         return f"Rewrite: {sb.excerpt(instruction or '', 40)}" if instruction else "Rewrite"
     if action == "tone" and tone is not None:
         from glance.backends.prompts import TONES
+        from glance.features import my_tones
 
         spec = TONES.get(tone)
-        return f"Rewrite: {spec.label if spec else tone}"
+        name = tone[len(my_tones.PREFIX):] if my_tones.is_key(tone) else tone
+        return f"Rewrite: {spec.label if spec else name}"
     return _TITLES.get(action, action.capitalize())
 
 
