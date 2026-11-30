@@ -108,11 +108,14 @@ class BackendControl:
             return
 
         def work() -> dict[str, Any]:
-            row = next(r for r in build_rows(self._sup.healths(), None) if r.name == name)
+            healths = self._sup.healths()
+            row = next(r for r in build_rows(healths, None) if r.name == name)
+            h = healths.get(name)
+            detail = h.detail if h is not None else ""
             if not row.selectable:
-                return _fail("not_ready", name=name)
+                return _fail("not_ready", name=name, detail=detail)
             self._sup.use(name)
-            return {"ok": True, "name": name}
+            return {"ok": True, "name": name, "detail": detail}
 
         self._bg(work, reply, refresh_status=True)
 

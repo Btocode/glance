@@ -171,7 +171,8 @@ DEFAULT_MODELS: dict[str, str] = {"claude": "haiku", "codex": "gpt-6-luna",
                                   "gemini": "flash-lite"}
 # The api backend (anthropic provider) when `backend.api_model` is empty. The openai-compatible
 # provider has no default: the user must set `backend.api_model`.
-CLI_MODEL_BACKENDS = ("claude", "codex", "gemini", "opencode")  # the ones `models` applies to
+CLI_MODEL_BACKENDS = ("claude", "codex", "gemini", "opencode",
+                      "local")  # the ones `models` applies to (local: "" picks an installed one)
 API_DEFAULT_MODEL = "claude-haiku-5-5"
 
 
@@ -195,6 +196,9 @@ class BackendCfg:
     api_provider: str = "anthropic"
     api_model: str = ""
     api_base_url: str = ""
+    # The local backend's server ("": Ollama at localhost:11434, else LM Studio at
+    # localhost:1234). Must be on this computer: the local backend refuses any other host.
+    local_url: str = ""
     # Backends allowed to analyze although their class says `analyze_default = False`
     # (codex is rewrite-only by default: findings S6.3, analyze takes 8.6-13.6 s).
     analyze_with: tuple[str, ...] = ()

@@ -43,7 +43,8 @@ def button(win, label, nth=0):
 
 state = {"healths": {"claude": Health(True, True, ""), "codex": Health(True, False, ""),
                      "gemini": Health(True, None, ""), "opencode": Health(False, None, ""),
-                     "api": Health(True, False, "")}, "choice": None}
+                     "api": Health(True, False, ""),
+                     "local": Health(False, None, "not running")}, "choice": None}
 calls = {"use": [], "test": [], "key": [], "api": [], "rows_threads": [], "test_threads": []}
 main_thread = threading.get_ident()
 

@@ -107,7 +107,8 @@ def test_backend_list(rig):
 
 
 def test_backend_use_ready_and_unknown_are_accepted_and_written(rig):
-    assert rig.send("backend_use", {"name": "claude"}) == {"ok": True, "name": "claude"}
+    assert rig.send("backend_use", {"name": "claude"}) == {"ok": True, "name": "claude",
+                                                           "detail": ""}
     assert rig.sup.used == ["claude"]
     assert rig.send("backend_use", {"name": "gemini"})["ok"]  # sign-in not detectable
     assert rig.ai.refreshed == 2
@@ -116,7 +117,7 @@ def test_backend_use_ready_and_unknown_are_accepted_and_written(rig):
 def test_backend_use_refuses_a_backend_that_is_not_connected(rig):
     for name in ("codex", "opencode", "api"):
         reply = rig.send("backend_use", {"name": name})
-        assert reply == {"ok": False, "error": "not_ready", "name": name}
+        assert reply == {"ok": False, "error": "not_ready", "name": name, "detail": ""}
     assert rig.sup.used == []
     assert rig.send("backend_use", {"name": "bard"})["error"] == "unknown backend"
     assert rig.send("backend_use", {})["ok"] is False

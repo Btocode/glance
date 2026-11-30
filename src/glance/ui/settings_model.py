@@ -165,12 +165,13 @@ API_PROVIDER = Field(("backend", "api_provider"), "API provider", "choice",
                      choices=(("anthropic", "Anthropic"), ("openai", "OpenAI-compatible")))
 API_MODEL = Field(("backend", "api_model"), "API model", "model",
                   "Empty: Glance's default for the provider.")
-MODEL_BACKENDS = ("claude", "codex", "gemini", "opencode")
+MODEL_BACKENDS = ("claude", "codex", "gemini", "opencode", "local")
 
 
 def model_field(backend: str) -> Field:
     return Field(("backend", "models", backend), "Model", "model",
-                 "Empty: Glance's default (the fastest, cheapest).")
+                 "Empty: one of the installed models." if backend == "local"
+                 else "Empty: Glance's default (the fastest, cheapest).")
 
 
 def parse(f: Field, raw: Any) -> tuple[Any, str | None]:
@@ -715,16 +716,17 @@ def doctor_summary(results: Sequence[Any]) -> str:
     return ", ".join(parts) + f" of {len(results)} checks"
 
 
-def backend_status(info: Mapping[str, Any] | None) -> str:
+def backend_status(info: Mapping[str, Any] | None, name: str = "") -> str:
     """A backend's state as `backend_list` reports it, in a few words."""
+    local = name == "local"  # a server on this computer: running, and with a model?
     if not info:
         return "Not checked yet"
     if not info.get("installed"):
-        return "Not installed"
+        return "Not running" if local else "Not installed"
     if info.get("signed_in") is True:
-        return "Signed in"
+        return "Ready" if local else "Signed in"
     if info.get("signed_in") is False:
-        return "Signed out"
+        return "No models" if local else "Signed out"
     return "Installed"
 
 

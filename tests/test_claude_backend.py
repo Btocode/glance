@@ -58,6 +58,7 @@ def test_connect_table():
         "gemini": "gemini",
         "opencode": "opencode auth login",
         "api": "glance backend set-key",
+        "local": "ollama pull llama3.2",
     }
 
 

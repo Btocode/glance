@@ -43,6 +43,21 @@ def _no_healths() -> dict[str, bool | None]:
     return default_healths()
 
 
+def _local_health(config_file: Path) -> Any:
+    """The local backend's health (server, models), with `[backend] local_url` and
+    `[backend.models] local` from the config. Only asked when local is the chosen AI."""
+    from glance.backends.local import LocalBackend
+    from glance.config import ConfigError, load_config
+
+    try:
+        b = load_config(config_file).backend
+    except ConfigError:
+        from glance.config import BackendCfg
+
+        b = BackendCfg()
+    return LocalBackend(b.local_url, b.models.get("local", "")).health()
+
+
 def _locate(binary: str) -> str | None:
     from glance.backends import cli_path
 
@@ -61,6 +76,7 @@ class DoctorEnv:
     locate: Callable[[str], str | None] = _locate  # a CLI's absolute path, as glanced finds it
     install_override: Callable[[str], bool] | None = None  # tests inject; default: real override
     update_status: Callable[[], str] = lambda: "unknown"  # default_env: the real lookup
+    local_health: Callable[[Path], Any] = _local_health  # tests inject; real: asks the server
     apps: tuple[str, ...] = field(default_factory=tuple)  # --app ids; set by apply_fixes
 
     @property
@@ -127,11 +143,14 @@ def default_healths(timeout_s: float = HEALTH_TIMEOUT_S) -> dict[str, bool | Non
         if name == "opencode":
             from glance.backends.opencode import OpencodeBackend
             return OpencodeBackend(runner)
+        if name == "local":
+            from glance.backends.local import LocalBackend
+            return LocalBackend()
         from glance.backends.api import ApiBackend
         from glance.backends.keystore import SecretKeyStore
         return ApiBackend(SecretKeyStore())
 
-    names = ("claude", "codex", "gemini", "opencode", "api")
+    names = ("claude", "codex", "gemini", "opencode", "api", "local")
     out: dict[str, bool] = {}
 
     def ask(name: str) -> None:
@@ -629,6 +648,35 @@ class Backend(_Base):
                            f"{how}; then `glance backend use <name>`")
 
 
+class LocalAi(_Base):
+    """The local AI (Ollama / LM Studio), when it is the chosen backend: is the server
+    running, is a model installed, does it read images. Nothing is asked otherwise."""
+    id, title = "local_ai", "Local AI"
+
+    def run(self, env):
+        from glance.config import ConfigError, load_config
+
+        try:
+            choice = load_config(env.config_file).backend.choice
+        except ConfigError:
+            choice = None
+        if choice != "local":
+            return self.ok("not in use (a model on this computer: `glance backend use local`)")
+        try:
+            h = env.local_health(env.config_file)
+        except Exception:  # noqa: BLE001 - never fail doctor over a probe
+            return self.result("warn", "the local server could not be asked",
+                               "start Ollama (`ollama serve`), then run `glance doctor` again")
+        if not h.installed:
+            return self.result("warn", h.detail or "not running",
+                               "install Ollama (https://ollama.com), start it, then "
+                               "`ollama pull llama3.2`; or start LM Studio's local server")
+        if h.signed_in is not True:
+            return self.result("warn", h.detail or "no models",
+                               "`ollama pull llama3.2`, then `glance backend use local`")
+        return self.ok(h.detail)
+
+
 class AiClis(_Base):
     """Where each AI CLI is, searched the way glanced searches (the login shell's PATH plus
     the usual install dirs), since glanced's own service PATH has neither."""
@@ -740,6 +788,7 @@ CHECKS: list[Check] = [
     Session(), ShellExtension(), A11y(), PythonDeps(), Harper(), GrammarEngine(),
     Tray(), ConfigCheck(), Daemon(),
     Hotkeys(),
-    DesktopFlags(), RunningFlags(), Firefox(), OtherElectron(), Backend(), AiClis(), Wrapper(),
+    DesktopFlags(), RunningFlags(), Firefox(), OtherElectron(), Backend(), LocalAi(), AiClis(),
+    Wrapper(),
     PathCheck(), Autostart(), ClipboardHistory(), Updates(),
 ]

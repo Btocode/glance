@@ -12,7 +12,7 @@ from pathlib import Path
 
 from glance.backends.base import Health
 
-ORDER = ("claude", "codex", "gemini", "opencode", "api")
+ORDER = ("claude", "codex", "gemini", "opencode", "api", "local")
 # codex and opencode report "experimental: ..." in their health when signed in.
 EXPERIMENTAL = frozenset({"codex", "opencode"})
 MARKER = "backend-chosen-automatically"

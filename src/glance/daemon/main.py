@@ -148,6 +148,9 @@ def real_backends(cfg: Any, keys: Any = None) -> dict[str, Any]:
                                 cfg.api_provider, cfg.api_model, cfg.api_base_url)
     except Exception as e:  # noqa: BLE001 - a bad api setting: the other backends still work
         log_event("api_backend_unavailable", kind=type(e).__name__)
+    from glance.backends.local import LocalBackend
+
+    out["local"] = LocalBackend(getattr(cfg, "local_url", ""), models.get("local", ""))
     return out
 
 

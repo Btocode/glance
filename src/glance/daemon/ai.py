@@ -69,7 +69,8 @@ BANNERS = {
     "rich": "Typing this back would flatten mentions, links or emoji here. " + _COPY,
 }
 BACKEND_TITLES = {"claude": "Claude", "codex": "Codex", "gemini": "Gemini",
-                  "opencode": "OpenCode", "api": "the API"}
+                  "opencode": "OpenCode", "api": "the API",
+                  "local": "the local model"}
 QUICK = " — showing quick fixes"
 # The strip's muted line when the AI part of a requested check did not come back.
 FAILED_NOTES = {

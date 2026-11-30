@@ -32,6 +32,7 @@ CONNECT: dict[str, str] = {
     "gemini": "gemini",
     "opencode": "opencode auth login",
     "api": "glance backend set-key",
+    "local": "ollama pull llama3.2",
 }
 SIGN_IN: dict[str, str] = {
     "claude": "run `claude` and log in",
@@ -39,6 +40,7 @@ SIGN_IN: dict[str, str] = {
     "gemini": "run `gemini` to authenticate (or use an API key)",
     "opencode": "run `opencode auth login`",
     "api": "run `glance backend set-key`",
+    "local": "start Ollama and run `ollama pull llama3.2` (or LM Studio's local server)",
 }
 
 
