@@ -24,6 +24,7 @@ from typing import Any
 from Xlib import X, Xatom, display, error
 from Xlib.ext import ge, xinput
 
+from glance import decisions
 from glance.log import log_event
 from glance.ui.selection_bar import SETTLE_MS
 
@@ -176,6 +177,7 @@ class XlibSelectionWatch:
         if not (self._held or now - self._released_at <= RECENT_RELEASE_S):
             # Made with the keyboard: the user is working in that field (the strip's job).
             log_event("selection_not_mouse")
+            decisions.record("selection", "skipped", "not_mouse")
             self._cancel()
             self._on_cleared()
             return

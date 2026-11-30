@@ -24,6 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol, TypeVar
 
+from glance import decisions
 from glance.config import Config
 from glance.features.select_anything import NO_SELECTION, TOO_LONG, SelectAnything
 from glance.log import log_event
@@ -165,15 +166,20 @@ class SelectionActions:
         cfg = self._cfg()
         if not cfg.selection.enabled or self._c.status()["paused"]:
             log_event("selection_skipped", reason="off_or_paused")
+            decisions.record("selection", "skipped",
+                             "selection_off" if not cfg.selection.enabled else "paused")
             return
         if self._sa.is_open or self._res is not None:
             log_event("selection_skipped", reason="panel_open")
+            decisions.record("selection", "skipped", "panel_open")
             return  # a panel is up: one thing at a time
         if self._typing():
             log_event("selection_skipped", reason="typing")
+            decisions.record("selection", "skipped", "typing")
             return
         if length is not None and length < 2 * cfg.selection.min_words - 1:
             log_event("selection_skipped", reason="short")
+            decisions.record("selection", "skipped", "short")
             return
         ticket = self._ticket
         self._sa.gated(lambda active: self._show_mark(active, (x, y), ticket),
@@ -209,6 +215,7 @@ class SelectionActions:
         self._mark = _Mark(active, point, xy, sb.mark_view())
         self._more = False
         log_event("selection_mark_shown")
+        decisions.record("selection", "shown", "ok", app=active.wm_class)
         self._draw()
         self._watch.arm(True)
         self._restart_idle()

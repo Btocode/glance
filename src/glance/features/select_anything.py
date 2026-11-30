@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
+from glance import decisions
 from glance.audience.resolver import Resolved
 from glance.backends.prompts import TONES
 from glance.config import Config
@@ -170,20 +171,25 @@ class SelectAnything:
         `on_allowed(active)` is called (maybe later: a browser's page is looked up) while
         `current()` still holds; a refusal is notified unless `quiet`."""
         if self._c.status()["paused"]:
+            decisions.record("selection", "skipped", "paused")
             return
         cfg = self._cfg()
         say = (lambda _m: None) if quiet else self._say
         owner, active = self._selection.owner(), self._selection.active()
         if owner is None or active is None or owner.xid != active.xid:
             log_event("select_anything_refused", reason="other_window" if owner else "no_owner")
+            decisions.record("selection", "skipped", "other_window" if owner else "no_owner",
+                             app=None if active is None else active.wm_class)
             say(OTHER_WINDOW)
             return
         if self._in_password_field(active):
             log_event("select_anything_refused", reason="password")
+            decisions.record("selection", "skipped", "password", app=active.wm_class)
             say(PRIVATE)
             return
         if not terminals and _contains(cfg.privacy.terminal_wm_classes, active.wm_class):
             log_event("select_anything_refused", reason="terminal")
+            decisions.record("selection", "skipped", "terminal", app=active.wm_class)
             return
         if not _contains(cfg.privacy.browser_wm_classes, active.wm_class):
             self._allow(active, None, (active.title,), on_allowed, say)
@@ -207,6 +213,7 @@ class SelectAnything:
         now = self._selection.active()
         if not current() or now is None or now.xid != active.xid:
             log_event("select_anything_refused", reason="moved_on")
+            decisions.record("selection", "skipped", "moved_on", app=active.wm_class)
             return  # the user moved on while the page was being looked up
         url, title = info if info is not None else (None, None)
         titles = (active.title, title) if title else (active.title,)
@@ -218,6 +225,7 @@ class SelectAnything:
         # compiler: a broken user pattern still blocks.)
         patterns = [_compile(p) for p in self._cfg().privacy.url_denylist if p]
         if any(rx.search(t) for rx in patterns for t in titles):
+            decisions.record("selection", "skipped", "url_denylist", app=active.wm_class)
             say(PRIVATE)
             return
         self._allow(active, None, titles, on_allowed, say)
@@ -233,6 +241,8 @@ class SelectAnything:
             decision = gate.evaluate(meta)
             if not decision.allowed and decision.reason not in _NOT_BLOCKING:
                 log_event("select_anything_refused", reason=decision.reason)
+                decisions.record("selection", "skipped", decision.reason or "private",
+                                 app=active.wm_class)
                 say(PRIVATE)
                 return
         on_allowed(active)

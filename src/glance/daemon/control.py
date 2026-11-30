@@ -17,6 +17,10 @@ def handle_control(controller: Any, msg_type: str, payload: dict[str, Any]) -> d
         return {"ok": True, "pid": os.getpid()}
     if msg_type == "status":
         return {"ok": True, **controller.status()}
+    if msg_type == "decisions":  # `glance doctor --last`: reason codes, never any text
+        from glance.decisions import request
+
+        return request(lambda: bool(controller.status()["paused"]))
     if msg_type == "pause":
         seconds = payload.get("seconds")
         if seconds is not None and (

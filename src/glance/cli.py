@@ -6,6 +6,7 @@
     glance resume
     glance wrapper install|uninstall|status
     glance doctor [--fix|--undo] [--app ID]... [--skip ID]... [--json]
+    glance doctor --last [--json]   why Glance did nothing in the app just used
     glance usage [--days N] [--json]   AI calls, tokens and cost (never any text)
     glance backend list|use NAME|test [NAME]|set-key [--provider P]|model NAME [MODEL|--default]
     glance rewrite --tone TONE      stdin -> stdout, through the chosen AI
@@ -334,6 +335,10 @@ def _wrapper(action: str) -> int:
 
 
 def _doctor(args: argparse.Namespace) -> int:
+    if args.last:
+        from glance.doctor.last import main as last
+
+        return last(_request, args.json)
     from glance.doctor.checks import APP_ID, CHECKS
     from glance.doctor.runner import (
         apply_fixes,
@@ -472,6 +477,8 @@ def _main(argv: list[str] | None) -> int:
     mode = d.add_mutually_exclusive_group()
     mode.add_argument("--fix", action="store_true", help="repair fixable problems")
     mode.add_argument("--undo", action="store_true", help="remove what --fix installed")
+    mode.add_argument("--last", action="store_true",
+                      help="why Glance did nothing in the app you just used")
     d.add_argument("--app", action="append", metavar="ID",
                    help="with --fix: also opt this Chromium/Electron app in (repeatable)")
     d.add_argument("--skip", action="append", metavar="ID",

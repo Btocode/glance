@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol
 
+from glance import decisions
 from glance.backends.base import BackendError
 from glance.backends.supervisor import AiUnavailable
 from glance.log import log_event
@@ -157,6 +158,7 @@ class ShotController:
         """The hotkey, the tray's "Take a Glance Shot", `glance shot`: start the picker.
         False when Glance Shot is off (`[shot] enabled = false`)."""
         if not self.enabled():
+            decisions.record("shot", "skipped", "shot_off")
             return False
         if self._picking:
             return True
@@ -170,6 +172,7 @@ class ShotController:
         self._picking = False
         if result is None:
             log_event("shot_cancelled")
+            decisions.record("shot", "skipped", "cancelled")
             return
         # A shot is the user's own deliberate capture: nothing in it is off limits. It can be
         # copied, saved, read and (on an explicit Explain / Ask click) sent to the AI.
@@ -182,6 +185,7 @@ class ShotController:
         except ValueError:
             pass
         log_event("shot_taken", w=result.shot.width, h=result.shot.height)
+        decisions.record("shot", "shown", "ok")
         self._render()
 
     def close(self) -> None:

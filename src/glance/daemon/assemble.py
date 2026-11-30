@@ -30,12 +30,18 @@ def attach_features(*, controller: Any, ai: Any, supervisor: Any, cfg: Callable[
     `run_ai` runs work on the AI threads (never the grammar pool). `overlay` is the one
     select-anything draws on (it holds the Escape grab); `cfg()` is the whole Config.
     """
+    from glance.decisions import DECISIONS
     from glance.features.autocomplete import Autocomplete
     from glance.features.select_anything import SelectAnything
     from glance.features.selection_actions import NoWatch, SelectionActions
     from glance.features.sendguard import SendGuard
     from glance.privacy.gate import PrivacyGate
 
+    def active_app() -> str | None:  # `glance doctor --last`: which app a decision was in
+        w = selection_port.active()
+        return None if w is None else w.wm_class
+
+    DECISIONS.set_app_resolver(active_app)
     autocomplete = Autocomplete(controller, supervisor, ai.resolver, ghost, hotkeys, clock,
                                 run_ai, cfg, language=language)
     autocomplete.attach()

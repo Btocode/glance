@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any, TypeVar
 
+from glance import decisions
 from glance.clock import Clock, Handle
 from glance.config import Config
 from glance.daemon.scheduler import CheckScheduler
@@ -355,6 +356,8 @@ class Controller:
             self._banner = self._copy_offer = None
             if s.field_id != self._snoozed_field:
                 self._snoozed_field = None
+        if prev is None or prev.field_id != s.field_id or prev.gated != s.gated:
+            self._record_field(s)
         if s.gated:
             self.scheduler.on_snapshot(s)  # cancels every timer for the previous text
             self._leave_text()
@@ -392,6 +395,9 @@ class Controller:
         # until the scheduler settles, 50 ms later. The overlay itself follows a moving window.
 
     def handle_focus_lost(self, reason: str) -> None:
+        if reason == "timeout":  # the app stopped answering accessibility questions
+            decisions.record("typing", "skipped", "unreadable",
+                             app=None if self.current is None else self.current.wm_class)
         now = self._clock.now()
         self._blurred_at = now if reason == "blur" else None
         prev = self.current
@@ -949,6 +955,18 @@ class Controller:
         ui = self._cfg().ui
         return place(s.caret_rect, s.prev_char_rect, s.field_rect, s.window_rect,
                      (ui.chip_px, ui.chip_px), self._overlay.monitors(), ui.chip_offset_px)
+
+    def _record_field(self, s: FieldSnapshot) -> None:
+        """For `glance doctor --last`: what the typing icon does in this new field (a reason
+        code, never its text)."""
+        if s.gated:
+            outcome, reason = "skipped", s.gated
+        elif self._paused:
+            outcome, reason = "skipped", "paused"
+        else:
+            ai = self._chip_inputs(s).ai
+            outcome, reason = "shown", {"none": "no_ai", "limit": "ai_limit"}.get(ai, "ok")
+        decisions.record("typing", outcome, reason, app=s.wm_class)
 
     def _chip_inputs(self, s: FieldSnapshot | None) -> ChipInputs:
         if s is None:
