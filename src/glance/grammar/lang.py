@@ -6,8 +6,10 @@ Banglish function words. Misspellings alone (sloppy English, jargon, names) neve
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from glance.grammar.issues import Issue
+from glance.grammar.langdetect import Language, detect
 from glance.grammar.store import PersonalDictionary
 from glance.privacy.entities import Span
 
@@ -74,11 +76,36 @@ def sentence_is_non_english(sentence: str, misspelled: int, words: int) -> bool:
 
 
 class LanguageDetector:
-    def __init__(self, dictionary: PersonalDictionary) -> None:
+    """`languages()` is `[general] check_languages` (config.CHECK_LANGUAGES); it is read on
+    every call, so a change in the settings counts at once."""
+
+    def __init__(self, dictionary: PersonalDictionary,
+                 languages: Callable[[], str] = lambda: "auto") -> None:
         self._dictionary = dictionary
+        self.languages = languages
+        self._memo: tuple[str, str, Language | None] | None = None  # (setting, text, found)
+
+    def language(self, text: str) -> Language | None:
+        """The language of the whole text when it is confidently not English (and
+        `check_languages` is "auto"); None for English, mixed or unsure text."""
+        try:
+            setting = self.languages()
+        except Exception:  # noqa: BLE001 - a config read must not stop a check
+            setting = "auto"
+        if setting != "auto":
+            return None
+        memo = self._memo  # asked again and again for the same text (every redraw)
+        if memo is not None and memo[:2] == (setting, text):
+            return memo[2]
+        found = detect(text)
+        self._memo = (setting, text, found)
+        return found
 
     def spans(self, text: str, issues: list[Issue]) -> list[Span]:
-        """Spans (kind `lang`) of sentences that are not English."""
+        """Spans of text that is not English: the whole text (kind `foreign`) when all of it
+        is in another language, else the Bangla / Banglish sentences (kind `lang`)."""
+        if self.language(text) is not None:
+            return [Span(0, len(text), "foreign")]
         spell = [i for i in issues if i.rule == "SpellCheck"
                  and not self._dictionary.contains(text[i.start:i.end])]
         out = []
