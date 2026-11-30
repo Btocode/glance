@@ -18,6 +18,7 @@ from glance.daemon.wiring import AiSetup, hotkeys_status, session_problem
 from glance.features.sendguard import GUARD_LABELS
 from glance.protocol import PASTE, ApplyResult, FieldSnapshot, Rect
 from glance.ui.chip_model import ChipState
+from glance.ui.panel_model import COPIED_CLOSE_MS
 from tests.fakes import (
     FakeBackend,
     FakeBg,
@@ -168,7 +169,9 @@ def test_selection_hotkey_bar_explain_shows_a_result_to_copy(rig):
     rig.focus(snap(TEXT))  # a redraw of the field leaves the result alone
     assert rig.screen.panel.mode == "result"
     rig.router.action("res_copy", {})
-    assert rig.screen.clipboard == ["Thanks so much, will do!"] and rig.screen.panel is None
+    assert rig.screen.clipboard == ["Thanks so much, will do!"] and rig.screen.panel.result.copied
+    rig.clock.advance(COPIED_CLOSE_MS)  # "✓ Copied" was seen: the panel closes
+    assert rig.screen.panel is None
 
 
 def test_selection_result_escape_closes_it(rig):

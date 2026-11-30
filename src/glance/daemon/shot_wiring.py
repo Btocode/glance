@@ -27,7 +27,7 @@ def password_rect(controller: Any) -> Callable[[], Rect | None]:
 
 def build_shot(*, ui: Any, controller: Any, supervisor: Any, cfg: Callable[[], Any],
                overlay: Any, notifier: Any, hotkeys: Any, run_ai: Any, grammar: Any,
-               consent_path: Any = None,
+               consent_path: Any = None, call_later: Any = None,
                text_panel: Callable[[str, Rect, bool], None] | None = None) -> ShotController:
     """The ShotController for glanced. `text_panel` is the seam for the selection actions'
     panel: when given, Extract text opens its text there."""
@@ -38,7 +38,8 @@ def build_shot(*, ui: Any, controller: Any, supervisor: Any, cfg: Callable[[], A
     shot = ShotController(ui=ui, cfg=cfg, supervisor=supervisor, overlay=overlay,
                           notifier=notifier, hotkeys=hotkeys, run_bg=run_ai,
                           consent=ImageConsent(consent_path), grammar=grammar,
-                          password_rect=password_rect(controller), text_panel=text_panel)
+                          password_rect=password_rect(controller), text_panel=text_panel,
+                          call_later=call_later)
     controller.extra_status.append(shot.status)
     return shot
 

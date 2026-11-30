@@ -95,6 +95,7 @@ class _Session:
     asking: bool = False  # the body is an entry (renderers with `inline_ask`)
     asking_for: str = "ask"  # what the entry is for: "ask" (a question) or "language"
     marking: bool = False  # the region is being marked up (`annotate`)
+    copied: str | None = None  # "copy" / "text_copy": says "✓ Copied" for COPIED_MS
 
     @property
     def result(self) -> bm.ShotResult | None:
@@ -116,7 +117,8 @@ class ShotController:
                  password_rect: Callable[[], Rect | None] = lambda: None,
                  ocr_engines: Callable[[str], list[Any]] = ocr_mod.engines,
                  text_panel: Callable[[str, Rect, bool], None] | None = None,
-                 now: Callable[[], float] = time.time) -> None:
+                 now: Callable[[], float] = time.time,
+                 call_later: Callable[[int, Callable[[], None]], Any] | None = None) -> None:
         """`overlay` gives `ask_text` (Ask…) and `copy_to_clipboard` (text); `hotkeys` the
         transient Escape grab. `text_panel` is no longer used: the text read from a shot stays
         in the shot's own card (kept so older wiring still works)."""
@@ -133,6 +135,7 @@ class ShotController:
         self._engines = ocr_engines
         self.text_panel = text_panel
         self._now = now
+        self._call_later = call_later
         self._sess: _Session | None = None
         self._picking = False
         self._lang: str | None = None  # the language Translate used last (this run)
@@ -258,6 +261,8 @@ class ShotController:
         assert s is not None
         ok = self._ui.copy_image(s.pick.shot.png)
         log_event("shot_copy", ok=ok)
+        if ok:
+            self._copied("copy")
         self._say(COPIED if ok else COPY_FAILED, warn=not ok)
 
     def save_path(self) -> Path:
@@ -434,7 +439,26 @@ class ShotController:
         text = s.result.text if s.result is not None else None
         if text:
             self._overlay.copy_to_clipboard(text)
+            self._copied("text_copy")
             self._say(COPIED_TEXT)
+
+    def _copied(self, key: str) -> None:
+        """The Copy button that was clicked says "✓ Copied" for a moment (the card stays)."""
+        from glance.ui.panel_model import COPIED_MS
+
+        s = self._sess
+        if s is None:
+            return
+        s.copied = key
+        if self._call_later is None:
+            return
+
+        def done() -> None:
+            if self._sess is s and s.copied == key:
+                s.copied = None
+                self._render()
+
+        self._call_later(COPIED_MS, done)
 
     def _text_fix(self) -> None:
         s = self._sess
@@ -670,6 +694,13 @@ class ShotController:
         result = None if notice is not None or s.asking else s.result
         tools = tuple(replace(t, selected=t.key == "mark" and s.marking)
                       for t in bm.tools())
+        if s.copied == "copy":
+            tools = tuple(replace(t, label=bm.COPIED, selected=True) if t.key == "copy" else t
+                          for t in tools)
+        if s.copied == "text_copy" and result is not None:
+            result = replace(result, actions=tuple(
+                replace(b, label=bm.COPIED) if b.key == "text_copy" else b
+                for b in result.actions))
         words = ((bm.OTHER_PROMPT, bm.OTHER_PLACEHOLDER, "translate")
                  if s.asking_for == "language" else
                  (bm.ASK_PROMPT, bm.ASK_PLACEHOLDER, "ask"))

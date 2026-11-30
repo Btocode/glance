@@ -12,6 +12,7 @@ from glance.features.select_anything import SelectAnything
 from glance.features.selection_actions import SelectionActions
 from glance.privacy.gate import PrivacyGate
 from glance.ui import selection_bar as sb
+from glance.ui.panel_model import COPIED_CLOSE_MS
 from tests.fakes import FakeSelection, win
 from tests.test_ai_analyze import Rig, snap
 
@@ -398,7 +399,12 @@ def test_explain_reads_only_on_click_and_shows_the_answer(b):
     assert v.result.text == "An explanation." and v.result.state == "ready"
     assert not v.result.can_replace  # an explanation never replaces the selection
     b.bar.copy_result()
-    assert b.overlay.clipboard == ["An explanation."] and b.overlay.panel is None
+    # "✓ Copied" first, so the copy is seen; then the panel closes by itself
+    assert b.overlay.clipboard == ["An explanation."] and b.overlay.panel.result.copied
+    b.rig.clock.advance(COPIED_CLOSE_MS - 50)
+    assert b.overlay.panel is not None
+    b.rig.clock.advance(100)
+    assert b.overlay.panel is None
 
 
 def test_secrets_are_shielded_before_the_ai_sees_them(b):
@@ -654,7 +660,9 @@ def test_shot_text_opens_in_the_result_panel_with_its_actions(b):
     v = b.overlay.panel.result
     assert v.title == "Translate to English" and v.text == "Hola mundo" and v.actions == ()
     router.action("res_copy", {})
-    assert b.overlay.clipboard[-1] == "Hola mundo" and b.overlay.panel is None
+    assert b.overlay.clipboard[-1] == "Hola mundo" and b.overlay.panel.result.copied
+    b.rig.clock.advance(COPIED_CLOSE_MS)
+    assert b.overlay.panel is None
 
 
 def test_shot_text_from_a_private_region_never_goes_to_the_ai(b):

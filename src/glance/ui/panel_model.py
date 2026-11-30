@@ -56,6 +56,13 @@ class ResultView:
     # or "lang_other"); `chosen` is the one drawn selected (the last language used).
     choices: tuple[tuple[str, str], ...] = ()
     chosen: str | None = None
+    copied: bool = False              # Copy was just clicked: "✓ Copied", then the panel closes
+
+
+COPY_LABEL = "Copy"
+COPIED_LABEL = "Copied"
+COPIED_MS = 1600  # how long a Copy button says "Copied" where its card stays (Glance Shot)
+COPIED_CLOSE_MS = 900  # the result panel: "Copied" shows this long, then the panel closes
 
 
 @dataclass(frozen=True)

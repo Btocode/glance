@@ -768,7 +768,7 @@ def main(argv: list[str] | None = None) -> int:
         shot_ui = GtkShot(hotkeys, lambda key, args=None: shot.action(key, args))
     shot = build_shot(ui=shot_ui, controller=controller, supervisor=ai_supervisor,
                       cfg=current_config, overlay=overlay, notifier=notifier, hotkeys=hotkeys,
-                      run_ai=run_ai, grammar=harper,
+                      run_ai=run_ai, grammar=harper, call_later=clock.call_later,
                       # Extract text opens in the selection actions' result panel
                       text_panel=features.actions_bar.open_text)
     ctl = CtlRouter(

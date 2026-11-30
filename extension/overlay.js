@@ -428,6 +428,8 @@ export class Overlay {
                 'font-weight: 600;', '', 15],
             chip: [`background-color: ${t.group}; color: ${t.text}; border: 1px solid ${t.card_border}; ` +
                 'border-radius: 14px; padding: 3px 12px;', `border-color: ${t.accent};`, 13],
+            copied: [`background-color: ${t.highlight_rgba}; color: ${t.accent}; border: 1px solid ` +
+                `${t.use_border}; border-radius: 7px; padding: 6px 13px; font-weight: 600;`, '', 13],
             chosen: [`background-color: ${t.highlight_rgba}; color: ${t.accent}; border: 1px solid ` +
                 `${t.accent_fill}; border-radius: 14px; padding: 3px 12px; font-weight: 600;`, '', 13],
         };
@@ -1296,7 +1298,9 @@ export class Overlay {
         if (r.text && r.state === 'ready') {
             if (r.can_replace)
                 footer.add_child(this._button('Replace selection', 'secondary', this._act('res_replace'), 'res_replace'));
-            footer.add_child(this._button('Copy', 'primary', this._act('res_copy'), 'res_copy'));
+            // Copy keeps the panel open and says so for a moment (ResultView.copied)
+            footer.add_child(this._button(r.copied ? '✓ Copied' : 'Copy', r.copied ? 'copied' : 'primary',
+                this._act('res_copy'), 'res_copy'));
         }
         card.add_child(footer);
     }

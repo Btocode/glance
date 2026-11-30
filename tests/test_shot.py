@@ -517,4 +517,6 @@ def test_mark_replaces_the_image_for_copy_and_the_ai(tmp_path):
     assert len(r.sup.images) == 2 and r.sup.images[1][1] == marked
     r.c.action("mark")
     calls[1](None)  # cancelled: nothing changes
-    assert r.ui.copied == [marked] and not any(t.selected for t in r.ui.view.tools)
+    copy = next(t for t in r.ui.view.tools if t.key == "copy")
+    assert r.ui.copied == [marked] and copy.label == bm.COPIED and copy.selected  # "✓ Copied"
+    assert not any(t.selected for t in r.ui.view.tools if t.key != "copy")

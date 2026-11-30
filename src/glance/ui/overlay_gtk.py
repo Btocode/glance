@@ -1437,6 +1437,23 @@ class GtkOverlay:
 
     # ------------------------------------------------------------------ the strip
 
+    def _copy_button(self, copied: bool) -> Gtk.Button:
+        """The result's Copy: a copy glyph and "Copy"; just after a click, a check and
+        "Copied" on a soft green (the panel stays open)."""
+        from glance.ui.panel_model import COPIED_LABEL, COPY_LABEL
+
+        button = _pointer(Gtk.Button(can_focus=False, focus_on_click=False))
+        _classes(button, "glance-copied" if copied else "glance-primary", "glance-copy")
+        inner = Gtk.Box(spacing=6)
+        inner.set_halign(Gtk.Align.CENTER)
+        inner.pack_start(self._glyph("check" if copied else "copy", 14,
+                                     "accent" if copied else "on_accent"), False, False, 0)
+        inner.pack_start(Gtk.Label(label=COPIED_LABEL if copied else COPY_LABEL), False,
+                         False, 0)
+        button.add(inner)
+        button.connect("clicked", lambda _b: self._act("res_copy", {}))
+        return button
+
     def _button(self, label: str, action: str, *classes: str, **args: Any) -> Gtk.Button:
         button = _pointer(Gtk.Button(label=label, can_focus=False, focus_on_click=False))
         _classes(button, *classes)
@@ -1911,7 +1928,7 @@ class GtkOverlay:
             follow.set_valign(Gtk.Align.CENTER)
             footer.pack_start(follow, False, False, 0)
         if r.text and r.state == "ready":
-            footer.pack_end(self._button("Copy", "res_copy", "glance-primary"), False, False, 0)
+            footer.pack_end(self._copy_button(r.copied), False, False, 0)
             if r.can_replace:
                 footer.pack_end(self._button("Replace selection", "res_replace",
                                              "glance-secondary"), False, False, 0)

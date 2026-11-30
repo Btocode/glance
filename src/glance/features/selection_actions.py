@@ -91,6 +91,7 @@ class _Result:
     # private region's text never goes to an AI.
     from_shot: bool = False
     private: bool = False
+    copied: bool = False              # "✓ Copied" on the Copy button, for COPIED_MS
 
 
 class SelectionActions:
@@ -678,11 +679,23 @@ class SelectionActions:
         return self._res is not None
 
     def copy_result(self) -> None:
+        """Copy the answer, say "✓ Copied" on the button, then close the panel once that
+        was seen (`COPIED_CLOSE_MS`): closing at once looked as if nothing was copied."""
+        from glance.ui.panel_model import COPIED_CLOSE_MS
+
         r = self._res
         if r is None or not r.answer:
             return
         self._overlay.copy_to_clipboard(r.answer)
-        self.close()
+        log_event("selection_copied")
+        r.copied = True
+        self._render()
+
+        def done() -> None:
+            if self._res is r and r.copied:
+                self.close()
+
+        self._clock.call_later(COPIED_CLOSE_MS, done)
 
     def replace(self) -> None:
         """Type the answer over the selection, only through the verified write-back."""
@@ -755,7 +768,7 @@ class SelectionActions:
             can_follow=self._supervisor is not None and not r.private and not choices,
             choices=choices, chosen=f"lang:{self._cfg().selection.translate_to}"
             if choices else None,
-            actions=self._result_actions(r),
+            actions=self._result_actions(r), copied=r.copied,
             origin=None if not r.from_shot else "shot_text" if r.action == "text" else "shot"))
         self._overlay.show_panel(view, *r.xy)
 

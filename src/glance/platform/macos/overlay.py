@@ -1517,7 +1517,9 @@ class MacOverlay:
         if r.text and r.state == "ready":
             if r.can_replace:
                 right.append(self._act_button("Replace selection", "res_replace"))
-            right.append(self._act_button("Copy", "res_copy", primary=True))
+            # Copy keeps the panel open and says so for a moment (ResultView.copied)
+            right.append(self._act_button("✓ Copied" if r.copied else "Copy", "res_copy",
+                                          primary=not r.copied))
         rows.run(left, right=right)
 
     def _toggle_details(self) -> None:

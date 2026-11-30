@@ -217,6 +217,11 @@ def css(t: dict[str, str]) -> str:
     border-radius: 7px; padding: 7px 14px; }}
 .glance-primary label {{ color: {t['on_accent']}; font-size: 13px; font-weight: 600; }}
 .glance-primary:hover {{ background-color: {t['accent_fill_hover']}; }}
+.glance-copy {{ min-width: 96px; }}
+.glance-copied {{
+    background-color: {t['highlight_rgba']}; border: 1px solid {t['use_border']};
+    border-radius: 7px; padding: 6px 13px; }}
+.glance-copied label {{ color: {t['accent']}; font-size: 13px; font-weight: 600; }}
 .glance-quiet {{
     background-color: transparent; border: none; border-radius: 6px; padding: 2px 7px; }}
 .glance-quiet label {{ color: {t['muted']}; font-size: 15px; font-weight: 600; }}

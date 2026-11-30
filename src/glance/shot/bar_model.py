@@ -52,6 +52,7 @@ TOOLS: tuple[tuple[str, str], ...] = (
 GLYPHS = {"extract": "lines", "explain": "spark", "translate": "globe", "ask": "ask",
           "mark": "pen", "copy": "copy", "save": "save", "close": "close"}
 TRANSLATE_TO = "Translate to"
+COPIED = "\u2713 Copied"  # a Copy button, just after its click
 OTHER_LANGUAGE = "Other…"
 OTHER_PROMPT = "Translate to which language?"
 OTHER_PLACEHOLDER = "e.g. Italian, Korean, Tagalog"
