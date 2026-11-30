@@ -149,9 +149,10 @@ def test_copy_puts_the_image_on_the_clipboard(desk):
     shell, _app, _glance, _root = desk
     assert shell.call("TestClick", {"target": "shot:copy"})["ok"]
     bar = shot_state(shell)["bar"]
-    assert wait_for(lambda: shot_state(shell).get("banner") == "Image copied to the clipboard", 5)
+    # the Copy button itself says so; no banner line on top of it
+    assert wait_for(lambda: "\u2713 Copied" in shot_state(shell).get("tools", []), 5)
+    assert shot_state(shell).get("banner") is None
     assert shot_state(shell)["bar"][:2] == bar[:2]  # the same card, in the same place
-    assert "shot:banner" in shot_state(shell)["named"]  # one line under the toolbar
     # the clipboard holds image/png now: not plain text a save could restore
     saved = shell.call("ClipboardSave", {"which": "clipboard"})
     assert saved == {"restorable": False}, saved

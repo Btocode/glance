@@ -184,7 +184,7 @@ def main() -> int:
 
         size, tools = "760 × 300", bm.tools()
         start = bm.ShotBarView(size, tabs(), tools=tools)
-        text = bm.ShotBarView(size, tabs(shown="extract"), banner="Text copied to the clipboard",
+        text = bm.ShotBarView(size, tabs(shown="extract"),
                               result=bm.ShotResult("Text", EXTRACTED, "ready", bm.text_actions(),
                                                    note="Read on this computer"), tools=tools)
         loading = bm.ShotBarView(size, tabs(busy="explain"), tools=tools,
@@ -200,7 +200,8 @@ def main() -> int:
         choose = bm.ShotBarView(size, tabs(shown="translate"), tools=tools, result=bm.ShotResult(
             bm.TRANSLATE_TO, None, "choose", choices=bm.languages("English")))
         asking = bm.ShotBarView(size, tabs(shown="ask"), tools=tools, expanded=True, asking=True)
-        copied = bm.ShotBarView(size, tabs(), tools=tools, banner="Image copied to the clipboard")
+        copied = bm.ShotBarView(size, tabs(), tools=tuple(
+            dataclasses.replace(t, label=bm.COPIED, selected=True) if t.key == "copy" else t for t in tools))
         views = [start, text, loading, explain, notice, choose, asking, copied]
         views = [v if v is asking or v is start or v is copied
                  else dataclasses.replace(v, expanded=True) for v in views]

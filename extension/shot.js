@@ -1151,6 +1151,7 @@ export class ShotUi {
             bar: geo(this._bar),
             frame: geo(this._frame),
             selected: this._bar ? (this._lastView?.buttons ?? []).filter(b => b.selected).map(b => b.key) : [],
+            tools: this._bar ? (this._lastView?.tools ?? []).map(t => t.label) : [],
             banner: this._bar ? this._bannerText ?? null : null,
             toolbar: this._bar ? geo(this._named.get('shot:toolbar')) : null,
             expanded: Boolean(this._bar && this._lastView?.expanded),

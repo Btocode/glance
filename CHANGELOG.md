@@ -12,8 +12,8 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 ### Changed
 - Copy shows that it copied: the answer panel's Copy (with a copy icon now) turns into
   "✓ Copied" on a soft green for a moment, then the panel closes (it closed at once before,
-  so nothing seemed to happen). Glance Shot's Copy and Copy text say "✓ Copied" too, and
-  its card stays open.
+  so nothing seemed to happen). Glance Shot's Copy and Copy text say "✓ Copied" too
+  (instead of an "Image copied to the clipboard" line), and its card stays open.
 
 ### Fixed
 - The selection mark no longer shows up after a mere click (some apps take the selection

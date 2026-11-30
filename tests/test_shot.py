@@ -10,7 +10,6 @@ from glance.shot import bar_model as bm
 from glance.shot import ocr
 from glance.shot.consent import ImageConsent
 from glance.shot.controller import (
-    COPIED,
     ESCAPE,
     PickResult,
     ShotController,
@@ -215,7 +214,9 @@ def test_copy_and_save(tmp_path, monkeypatch):
     r = Rig(tmp_path, cfg=cfg)
     png = r.shoot()
     r.c.action("copy")
-    assert r.ui.copied == [png] and r.ui.view.banner == COPIED
+    copy = next(t for t in r.ui.view.tools if t.key == "copy")
+    assert r.ui.copied == [png] and r.ui.view.banner is None  # the button says it instead
+    assert copy.label == bm.COPIED
     assert not save_dir.exists()  # nothing on disk until Save
     r.c.action("save")
     files = list(save_dir.iterdir())

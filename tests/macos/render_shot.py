@@ -11,6 +11,7 @@ marked PNG of the same pixel size, checked here.
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from AppKit import (
@@ -50,8 +51,10 @@ def views() -> list[tuple[str, bm.ShotBarView]]:
     size, tools = "760 × 300", bm.tools()
     return [
         ("start", bm.ShotBarView(size, tabs, tools=tools)),
-        ("copied", bm.ShotBarView(size, tabs, "Image copied to the clipboard", tools=tools)),
-        ("text", bm.ShotBarView(size, sel("extract"), "Text copied to the clipboard",
+        ("copied", bm.ShotBarView(size, tabs, tools=tuple(
+            replace(t, label=bm.COPIED, selected=True) if t.key == "copy" else t
+            for t in tools))),
+        ("text", bm.ShotBarView(size, sel("extract"),
                                 result=bm.ShotResult("Text", text, "ready", bm.text_actions(),
                                                      note="Read on this computer"),
                                 tools=tools, expanded=True)),

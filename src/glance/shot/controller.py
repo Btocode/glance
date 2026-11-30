@@ -27,8 +27,6 @@ from glance.shot.image import Shot
 from glance.ui.ports import WindowInfo
 
 ESCAPE = "shot_escape"  # the transient Escape grab while the bar is up
-COPIED = "Image copied to the clipboard"
-COPIED_TEXT = "Text copied to the clipboard"
 MARKED = "Marked up: Copy, Save and the AI get the marked shot"
 COPY_FAILED = "Could not copy the image"
 SAVE_FAILED = "Could not save the image"
@@ -261,9 +259,9 @@ class ShotController:
         assert s is not None
         ok = self._ui.copy_image(s.pick.shot.png)
         log_event("shot_copy", ok=ok)
-        if ok:
+        if ok:  # the button says "✓ Copied": no banner on top of it
             self._copied("copy")
-        self._say(COPIED if ok else COPY_FAILED, warn=not ok)
+        self._say(None if ok else COPY_FAILED, warn=not ok)
 
     def save_path(self) -> Path:
         """A new file in `[shot] save_dir`: "Glance Shot 2026-11-26 at 17.05.09.png"."""
@@ -440,7 +438,7 @@ class ShotController:
         if text:
             self._overlay.copy_to_clipboard(text)
             self._copied("text_copy")
-            self._say(COPIED_TEXT)
+            self._say(None)  # the button says "✓ Copied"
 
     def _copied(self, key: str) -> None:
         """The Copy button that was clicked says "✓ Copied" for a moment (the card stays)."""
