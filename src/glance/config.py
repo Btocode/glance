@@ -31,6 +31,10 @@ CORRECTION_MODES = ("minimal", "fluent")
 # checker's findings only show when no AI answers. "local": the local checker's findings show
 # at once and the AI's are added (the behaviour before 0.5).
 CHECKERS = ("ai", "local")
+# `[general] check_languages`: "auto" (default) — text confidently in another language is not
+# given the (English-only) local checker's findings; the AI checks it in its own language.
+# "english": every text is checked as English (the behaviour before).
+CHECK_LANGUAGES = ("auto", "english")
 
 POLL_MS = 1000
 
@@ -77,6 +81,7 @@ class GeneralCfg:
     check: str = "shortcut"
     correction: str = "minimal"  # CORRECTION_MODES
     checker: str = "ai"  # CHECKERS
+    check_languages: str = "auto"  # CHECK_LANGUAGES
     hotkeys: dict[str, str] = field(default_factory=_default_hotkeys)
 
 
@@ -350,6 +355,9 @@ def _parse(data: dict[str, Any]) -> Config:
     if general.checker not in CHECKERS:
         log_event("config_value_ignored", key="general.checker")
         general = dataclasses.replace(general, checker=GeneralCfg.checker)
+    if general.check_languages not in CHECK_LANGUAGES:
+        log_event("config_value_ignored", key="general.check_languages")
+        general = dataclasses.replace(general, check_languages=GeneralCfg.check_languages)
     if general.correction not in CORRECTION_MODES:
         log_event("config_value_ignored", key="general.correction")
         general = dataclasses.replace(general, correction=GeneralCfg.correction)

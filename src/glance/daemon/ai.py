@@ -30,6 +30,7 @@ from glance.diffing import DiffOp, word_diff
 from glance.features.sharpener import blanks
 from glance.grammar.corrections import CORRECTION_KINDS, ai_kind
 from glance.grammar.issues import Issue
+from glance.grammar.langdetect import Language
 from glance.log import log_event
 from glance.privacy.redact import Shielded, shield
 from glance.protocol import ApplyResult, FieldSnapshot, text_sha256
@@ -79,6 +80,12 @@ FAILED_NOTES = {
     "rate_limit": "AI rate limited" + QUICK,
     "failed": "AI check failed" + QUICK,
 }
+
+
+# A text in another language (`grammar.langdetect`): the local checker knows English only,
+# so without an AI's answer there is nothing to show but this line.
+LANGUAGE_NO_AI = "{name}: connect an AI to check this language"
+LANGUAGE_LIMIT = "{name}: AI paused (limit)"
 
 
 def checking_line(backend: str) -> str:
@@ -278,6 +285,7 @@ class AiCoordinator:
         max_words: Callable[[], int] = lambda: DEFAULT_MAX_WORDS,
         correction: Callable[[], str] = lambda: "minimal",
         checker: Callable[[], str] = lambda: "local",
+        language_of: Callable[[str], Language | None] = lambda t: None,
     ) -> None:
         self._c = controller
         self._supervisor = supervisor
@@ -292,6 +300,8 @@ class AiCoordinator:
         self._max_words = max_words  # `[ai] max_words`: the most words one call is sent
         self._correction = correction  # `[general] correction`: "minimal" or "fluent"
         self._checker = checker  # `[general] checker`: "ai" or "local"
+        # The language of a text confidently not English (None: English or unsure)
+        self._language_of = language_of
         self._ai = "off"  # off (not known yet) | ok | none | limit
         self._probing = False
         self._overrides: dict[str, str] = {}  # context key -> profile name, this session
@@ -506,6 +516,9 @@ class AiCoordinator:
         if job is not None:  # the quick fixes now, the AI's corrected text when it is back
             return replace(view, loading=checking_line(job.backend))
         failed = self._failure(s)
+        foreign = self._foreign(s)
+        if foreign is not None and not view.segments and entry is None:
+            return self._language_line(view, foreign)
         if failed is not None:
             view = replace(view, meta=failed if view.meta is None else f"{failed} · {view.meta}")
         if view.segments or entry is None or r is None or not entry.analysis.mismatch:
@@ -513,6 +526,18 @@ class AiCoordinator:
         tone = entry.analysis.tone.lower()
         return replace(view, note=f"Reads {tone} for {r.profile.label.lower()} — "
                                   "⋯ for tone options")
+
+    def _language_line(self, view: StripView, lang: Language) -> StripView:
+        """A text in another language with no AI answer: the local checker's English
+        findings were dropped, so the strip says why it has nothing (once it is open)."""
+        f, s = self._failed, self._c.current
+        if f is not None and s is not None and (f[0], f[1]) == (s.field_id, s.text):
+            why = FAILED_NOTES.get(f[2], FAILED_NOTES["failed"]).removesuffix(QUICK)
+            return replace(view, note=f"{lang.name}: {why}")
+        if self._ai == "ok" or not self._c.strip_open:
+            return view  # the AI checks it (as you type, or on the shortcut)
+        line = LANGUAGE_LIMIT if self._ai == "limit" else LANGUAGE_NO_AI
+        return replace(view, note=line.format(name=lang.name))
 
     def _with_previews(self, chips: tuple[ToneChip, ...]) -> tuple[ToneChip, ...]:
         """Each chip with the rewrite in its tone as far as it is known: the one streaming or
@@ -580,7 +605,8 @@ class AiCoordinator:
         if prepare is None:
             return
         w0, w1 = self._window(s)
-        ctx = self._resolver.ctx(s, r, mixed_language=bool(self._language(s.text[w0:w1])))
+        ctx = self._resolver.ctx(s, r, mixed_language=bool(self._language(s.text[w0:w1])),
+                                 language=self._language_name(s))
         if self._prepared == (s.field_id, ctx):
             return
         self._prepared = (s.field_id, ctx)
@@ -607,6 +633,10 @@ class AiCoordinator:
         words = None if (w0, w1) == (0, len(s.text)) else \
             (count_words(text), count_words(s.text))
         mode = self._mode()
+        foreign = self._foreign(s)
+        language = "" if foreign is None else foreign.name
+        if foreign is not None:  # the code and why, never the text
+            log_event("check_language", lang=foreign.code, reason=foreign.reason)
         if explicit:
             job.backend = self._backend_title()
             job.spinning = True  # the loader shows at once, not after the status check
@@ -623,7 +653,8 @@ class AiCoordinator:
                     self._clock.post(lambda: self._spin(job))
                     shielded = shield(text)  # the backend never sees anything else
                     ctx = replace(self._resolver.ctx(
-                        s, r, mixed_language=bool(self._language(text))), correction=mode)
+                        s, r, mixed_language=bool(self._language(text)), language=language),
+                        correction=mode)
                     progress = (lambda p: self._on_partial(job, shielded, p, w0)) \
                         if explicit else None
                     found = _entry(shielded, self._supervisor.analyze(
@@ -731,7 +762,23 @@ class AiCoordinator:
         p = r.profile
         w0, w1 = self._window(s)
         text = s.text if (w0, w1) == (0, len(s.text)) else f"{w0}:{w1}\0{s.text}"
-        return cache_key(text, p.name, p.target_tone, p.strictness, s.wm_class, self._mode())
+        return cache_key(text, p.name, p.target_tone, p.strictness, s.wm_class, self._mode(),
+                         self._language_name(s))
+
+    def _foreign(self, s: FieldSnapshot | None) -> Language | None:
+        """The language of the field's whole text when it is confidently not English (the
+        same judgement that kept the local checker's findings off it)."""
+        if s is None:
+            return None
+        try:
+            return self._language_of(s.text)
+        except Exception as e:  # noqa: BLE001 - a guess must never stop a check
+            log_event("language_detect_error", kind=type(e).__name__)
+            return None
+
+    def _language_name(self, s: FieldSnapshot) -> str:
+        found = self._foreign(s)
+        return "" if found is None else found.name
 
     def _mode(self) -> str:
         try:

@@ -52,6 +52,9 @@ class Ctx:
     # `[general] correction`: "minimal" fixes mistakes only; "fluent" may also reword a
     # sentence a little to make it grammatical (`backends.corrected.fluent_ok`).
     correction: str = "minimal"
+    # The language the whole draft is in when it is not English ("Spanish"); "" for English
+    # or unsure (`grammar.langdetect`). The check then corrects it in that language.
+    language: str = ""
 
 
 @dataclass(frozen=True)

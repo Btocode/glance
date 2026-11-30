@@ -217,6 +217,11 @@ class Controller:
         return self.scheduler.generation
 
     @property
+    def strip_open(self) -> bool:
+        """The user has the strip open (the check hotkey, a click on the icon)."""
+        return self._strip_open
+
+    @property
     def checks_on_request(self) -> bool:
         """`[general] check = "shortcut"`: nothing is checked or asked of an AI while the
         user types (features that would run by themselves stay quiet too)."""

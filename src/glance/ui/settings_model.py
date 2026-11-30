@@ -103,6 +103,11 @@ GENERAL: tuple[Field, ...] = (
           "AI checks your text with a fast model; the local checker is used only when no AI "
           "answers. Local shows the quick local fixes at once and adds the AI's.",
           choices=(("ai", "AI (fast model)"), ("local", "Local + AI"))),
+    Field(("general", "check_languages"), "Other languages", "choice",
+          "Auto: text in another language (Spanish, Bangla, ...) is checked by the AI in "
+          "that language, not by the English-only local checker. English only: every text "
+          "is checked as English.",
+          choices=(("auto", "Auto-detect"), ("english", "English only"))),
     Field(("general", "correction"), "Correction strength", "choice",
           "Minimal fixes mistakes in your own words; fluent may also rephrase a little "
           "to fix awkward grammar.",

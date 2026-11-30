@@ -99,7 +99,8 @@ class AudienceResolver:
                 return Resolved(self._profiles[rule.profile], key, "rule")
         return Resolved(self._profiles["default"], key, "default")
 
-    def ctx(self, s: FieldSnapshot, r: Resolved, mixed_language: bool = False) -> Ctx:
+    def ctx(self, s: FieldSnapshot, r: Resolved, mixed_language: bool = False,
+            language: str = "") -> Ctx:
         return Ctx(profile=r.profile.name, target_tone=r.profile.target_tone,
                    strictness=r.profile.strictness, app_label=s.wm_class,
-                   mixed_language=mixed_language)
+                   mixed_language=mixed_language, language=language)

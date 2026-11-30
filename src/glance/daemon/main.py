@@ -191,6 +191,8 @@ def build_ai(controller: Any, clock: Any, cfg: Callable[[], Any],
         on_profiles_error(e)
         profiles = dict(BUILTIN)
     holder: list[Any] = []
+    # `[general] check_languages`, read live: the filter and the AI judge a text alike
+    detector.languages = lambda: cfg().general.check_languages
 
     def status_changed(status: str) -> None:  # main loop
         if holder:
@@ -213,7 +215,8 @@ def build_ai(controller: Any, clock: Any, cfg: Callable[[], Any],
         writeback=lambda s: cfg().app(s.wm_class).writeback,
         max_words=lambda: cfg().ai.max_words,
         correction=lambda: cfg().general.correction,
-        checker=lambda: cfg().general.checker)
+        checker=lambda: cfg().general.checker,
+        language_of=detector.language)
     holder.append(ai)
     ai.attach()
     return ai, supervisor

@@ -204,14 +204,32 @@ _FLUENT = (
 )
 
 
+def _language_rule(language: str) -> str:
+    """A draft in another language: proofread it by that language's rules, never English's,
+    and never translate it. The examples above are English ones."""
+    return (
+        f"The draft is written in {language}. Proofread it as {language}: correct its "
+        f"spelling (accents and other marks included), grammar, agreement, punctuation and "
+        f"capitalisation by the rules of {language}, and write every correction in "
+        f"{language}. The examples above are English; apply the {language} equivalent "
+        "only. Never translate the draft or any part of it into English or any other "
+        "language, and never apply English rules to it. "
+    )
+
+
 def analyze_system(ctx: Ctx) -> str:
     fluent = getattr(ctx, "correction", "minimal") == "fluent"
+    language = getattr(ctx, "language", "")
+    rules = _FLUENT if fluent else _MINIMAL
+    if language and fluent:
+        rules = rules.replace("grammatical English", f"grammatical {language}")
     return (
         "You proofread a draft message. "
         + _context_line(ctx)
         + " <glance_text> holds the whole draft (or, for a very long one, the part around the "
         "writer's cursor). Reply with one JSON object with exactly these keys, in this order. "
-        + (_FLUENT if fluent else _MINIMAL)
+        + rules
+        + (_language_rule(language) if language else "")
         + "\"tone\": the draft's tone in one or two words. \"mismatch\": whether that tone "
         "mismatches the target tone. \"reason\": a short reason only when it does, else null. "
         f"\"suggestions\": at most {MAX_SUGGESTIONS} (usually none) for a phrase that is "

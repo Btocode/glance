@@ -38,13 +38,15 @@ class IssueFilter:
         local_spans: list[Span] = []
         for g in self._issue_span_filters:
             local_spans += g(text, issues)
+        # Banglish has no capitals to fix: only there is the AI's re-casing dropped.
+        banglish = [sp for sp in local_spans if sp.kind == "lang"]
         out = []
         for i in issues:
             if overlaps(spans, i.start, i.end):
                 continue
             if i.source == "harper" and overlaps(local_spans, i.start, i.end):
                 continue
-            if i.source == "llm" and i.replacements and overlaps(local_spans, i.start, i.end) \
+            if i.source == "llm" and i.replacements and overlaps(banglish, i.start, i.end) \
                     and i.replacements[0].lower() == text[i.start:i.end].lower():
                 continue  # Banglish has no capitals to fix ("ok ami dekhtesi" stays)
             if i.rule in extra_ignored or self._ignored.is_ignored(i.rule, wm_class):
