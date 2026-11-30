@@ -113,8 +113,8 @@ def _shot() -> int:
 
 
 _NO_AI = "Connect an AI: run `glance backend list` to see how, then `glance backend use <name>`."
-_TONE_CHOICES = ("friendlier", "more_direct", "shorter", "professional", "sharpen_prompt",
-                 "add_structure")
+_TONE_CHOICES = ("friendlier", "more_direct", "shorter", "professional", "formal", "diplomatic",
+                 "sharpen_prompt", "add_structure")
 
 
 def _ask(msg_type: str, payload: dict[str, Any],

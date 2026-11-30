@@ -40,9 +40,11 @@ def view(state, message=None):
 def test_items_in_the_normal_state():
     tb = icon_toolbar(view(StatusState.IDLE), "Super+Alt+G")
     assert [a.label for a in tb.actions] == ["Check", "Friendlier", "Direct", "Shorter",
-                                            "Professional", "Rewrite…", "⋯"]
+                                            "Professional", "Formal", "Diplomatic", "Rewrite…",
+                                            "⋯"]
     assert tb.item_keys() == ["check", "tone:friendlier", "tone:more_direct", "tone:shorter",
-                         "tone:professional", "rewrite", "more"]
+                         "tone:professional", "tone:formal", "tone:diplomatic", "rewrite",
+                         "more"]
     assert tb.note is None and tb.hint == "Super+Alt+G"
     assert tb.actions[0].tip == "Check spelling & grammar (Super+Alt+G)"
     # line icons, never emoji: every item but ⋯ has a glyph from look.GLYPHS
@@ -57,9 +59,11 @@ def test_tones_follow_the_audience_profile():
                                                      "shorter", "custom", "bogus"))
     assert tb.item_keys()[1:4] == ["tone:sharpen_prompt", "tone:add_structure", "tone:shorter"]
     assert [a.label for a in tb.actions[1:4]] == ["Sharpen", "Structure", "Shorter"]
-    five = icon_toolbar(view(StatusState.IDLE), tones=("professional", "friendlier", "shorter",
-                                                       "more_direct", "add_structure"))
-    assert len([k for k in five.item_keys() if tone_key(k)]) == 4
+    many = icon_toolbar(view(StatusState.IDLE), tones=("professional", "friendlier", "shorter",
+                                                       "more_direct", "formal", "diplomatic",
+                                                       "add_structure"))
+    assert len([k for k in many.item_keys() if tone_key(k)]) == 6
+    five = many
     assert five.item_keys()[1] == "tone:professional"
 
 

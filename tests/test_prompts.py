@@ -60,7 +60,7 @@ def test_rewrite_keeps_language_choice_and_custom_instruction():
 
 def test_tones_table():
     assert list(TONES) == ["friendlier", "more_direct", "shorter", "professional",
-                           "sharpen_prompt", "add_structure", "custom"]
+                           "formal", "diplomatic", "sharpen_prompt", "add_structure", "custom"]
     assert TONES["friendlier"].label == "Friendlier"
     assert TONES["custom"].label == "Rewrite as…"
     assert all(t.key == k and t.instruction for k, t in TONES.items())
@@ -139,3 +139,15 @@ def test_analyze_prompt_asks_for_minimal_corrections_as_one_text():
     a = analyze_system(PLAIN)
     assert '"corrected"' in a and "minimal edit" in a and "Never reword" in a
     assert "JSON object only" in a
+
+
+def test_formal_and_diplomatic_are_offered_where_people_write_to_people():
+    from glance.audience.profiles import BUILTIN
+
+    assert TONES["formal"].label == "Formal" and TONES["diplomatic"].label == "Diplomatic"
+    for name in ("team_channel", "email", "default"):
+        assert {"formal", "diplomatic"} <= set(BUILTIN[name].chips)
+    for name in ("dm", "public_post", "code_review"):
+        assert "diplomatic" in BUILTIN[name].chips
+    # the first four (Super+Alt+1..4) are unchanged
+    assert BUILTIN["default"].chips[:4] == ("friendlier", "more_direct", "shorter", "professional")

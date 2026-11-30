@@ -199,7 +199,7 @@ GLYPHS: dict[str, tuple[tuple, ...]] = {
 }
 
 _TONE_GLYPHS = (
-    (("friend", "warm", "casual", "kind", "polite", "empath"), "heart"),
+    (("friend", "warm", "casual", "kind", "polite", "empath", "diplomat", "tact"), "heart"),
     (("short", "concise", "brief", "simpl", "clear", "trim", "structure"), "lines"),
     (("direct", "confident", "assert", "bold", "urgent", "action"), "bolt"),
     (("professional", "formal", "business", "neutral"), "briefcase"),

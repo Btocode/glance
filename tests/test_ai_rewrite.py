@@ -239,9 +239,9 @@ def test_chips_come_from_profile(rig):
     chips = rig.ai.tone_chips()
     assert [(c.key, c.hotkey) for c in chips] == [
         ("friendlier", 1), ("more_direct", 2), ("shorter", 3), ("professional", 4),
-        ("custom", None)]
+        ("diplomatic", None), ("formal", None), ("custom", None)]
     assert [c.label for c in chips] == ["Friendlier", "More direct", "Shorter", "Professional",
-                                        "Rewrite as…"]
+                                        "Diplomatic", "Formal", "Rewrite as…"]
     assert rig.panel.tone_chips == chips and rig.panel.profile_label == "Team channel"
     assert ("dm", "Direct message") in rig.panel.profiles
     rig.open(prompt_box())

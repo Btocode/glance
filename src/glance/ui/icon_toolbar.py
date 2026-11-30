@@ -40,8 +40,9 @@ GAP = 6  # between the caret line (or the icon) and the toolbar
 # The panel action every toolbar item sends: {"key": item key}.
 ACTION = "icon"
 # The tones offered when the audience profile names none; at most `MAX_TONES` are shown.
-DEFAULT_TONES = ("friendlier", "more_direct", "shorter", "professional")
-MAX_TONES = 4
+DEFAULT_TONES = ("friendlier", "more_direct", "shorter", "professional", "formal",
+                 "diplomatic")
+MAX_TONES = 6
 # Short labels for the toolbar (the panel's chips keep their long ones).
 SHORT_LABELS = {"more_direct": "Direct", "add_structure": "Structure",
                 "sharpen_prompt": "Sharpen"}

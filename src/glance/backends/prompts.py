@@ -72,6 +72,14 @@ TONES: dict[str, ToneSpec] = {
                  "Make it as short as possible while keeping every fact and request."),
         ToneSpec("professional", "Professional",
                  "Make it professional and clear, suitable for work communication."),
+        ToneSpec("formal", "Formal",
+                 "Make it formal: complete sentences, no contractions, slang or emoji, a "
+                 "respectful and impersonal register fit for an official letter or a senior "
+                 "reader. Keep every fact and request."),
+        ToneSpec("diplomatic", "Diplomatic",
+                 "Make it diplomatic: tactful and considerate, soften criticism, refusals and "
+                 "disagreement, acknowledge the other side, stay clear about the point and keep "
+                 "every fact and request. Do not become vague or add flattery."),
         ToneSpec("sharpen_prompt", "Sharpen prompt",
                  "Make this prompt for an AI assistant clearer and more specific."),
         ToneSpec("add_structure", "Add structure",
