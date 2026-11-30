@@ -348,3 +348,17 @@ def test_a_keyboard_selection_is_recorded():
     w, _clock, _out = _xwatch()
     w._owner_changed(0x400001)
     assert [e["reason"] for e in decisions.DECISIONS.snapshot()] == ["not_mouse"]
+
+
+def test_the_terminal_the_command_runs_in_is_left_out():
+    from glance.doctor.last import report
+
+    reply = {"now": 100.0, "paused": False, "decisions": [
+        {"ts": 40.0, "app": "Slack", "feature": "selection", "outcome": "skipped",
+         "reason": "short"},
+        {"ts": 97.0, "app": "gnome-terminal-server", "feature": "selection",
+         "outcome": "skipped", "reason": "terminal"}]}
+    rows = report(reply)["decisions"]
+    assert [r["app"] for r in rows] == ["Slack"]
+    reply["now"] = 200.0  # an old terminal skip is still worth a line
+    assert len(report(reply)["decisions"]) == 2

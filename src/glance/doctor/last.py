@@ -185,12 +185,20 @@ def _hints(picked: list[dict[str, Any]]) -> list[str]:
     return out
 
 
+SELF_S = 10.0  # a terminal skip this recent is the terminal `glance doctor --last` runs in
+
+
+def _just_this_terminal(e: dict[str, Any], now: float) -> bool:
+    return e.get("reason") == "terminal" and now - float(e.get("ts", 0)) < SELF_S
+
+
 def report(reply: dict[str, Any] | None, max_apps: int = MAX_APPS) -> dict[str, Any]:
     """The `--json` shape (and what `render` prints) from glanced's `decisions` reply."""
     if reply is None:
         return {"running": False, "message": NOT_RUNNING, "decisions": []}
     now = float(reply.get("now", 0))
-    picked = recent(list(reply.get("decisions") or []), max_apps)
+    picked = recent([d for d in reply.get("decisions") or [] if not _just_this_terminal(d, now)],
+                    max_apps)
     rows = []
     for e in picked:
         what, todo = explain(str(e.get("feature", "")), str(e.get("reason", "")))
