@@ -9,6 +9,12 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-02
+
+### Added
+- glanced logs `main_loop_stall` (where, as code locations) when something blocks its main
+  loop for over half a second, so a late reaction can be traced.
+
 ### Changed
 - While a check waits for the AI, the strip shows one Glance mark, breathing, beside
   "Checking with Claude…" (a second, smaller mark used to appear there and go away).
@@ -218,7 +224,8 @@ The first public version, for Linux on X11.
   systemd user unit.
 - MIT licence, contributing guide, code of conduct and security policy.
 
-[Unreleased]: https://github.com/Btocode/glance/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Btocode/glance/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/Btocode/glance/releases/tag/v0.6.1
 [0.6.0]: https://github.com/Btocode/glance/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Btocode/glance/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Btocode/glance/releases/tag/v0.4.0

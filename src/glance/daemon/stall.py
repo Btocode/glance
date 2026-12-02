@@ -10,6 +10,7 @@ how long it lasted.
 """
 from __future__ import annotations
 
+import re
 import sys
 import threading
 import time
@@ -22,6 +23,7 @@ BEAT_MS = 100
 STALL_S = 0.5  # a click handled this late is noticeably late
 CHECK_S = 0.25
 MAX_FRAMES = 6
+_UNSAFE = re.compile(r"[^A-Za-z0-9_.:/+-]")  # what a log token may not hold ("<lambda>")
 
 
 def where(frame: Any, max_frames: int = MAX_FRAMES) -> list[str]:
@@ -32,7 +34,8 @@ def where(frame: Any, max_frames: int = MAX_FRAMES) -> list[str]:
         code = frame.f_code
         path = code.co_filename
         if "/glance/" in path:
-            out.append(f"{path.rsplit('/glance/', 1)[1]}:{frame.f_lineno}:{code.co_name}"[-64:])
+            at = f"{path.rsplit('/glance/', 1)[1]}:{frame.f_lineno}:{code.co_name}"
+            out.append(_UNSAFE.sub("_", at)[-64:])
         frame = frame.f_back
     return out or ["outside_glance"]
 
@@ -60,7 +63,10 @@ class StallWatch:
 
     def _run(self) -> None:
         while not self._stop.wait(CHECK_S):
-            self.check()
+            try:
+                self.check()
+            except Exception:  # noqa: BLE001 - a diagnostic must never take anything down
+                return
 
     def check(self) -> None:
         """One look (the thread's loop; tests call it directly)."""

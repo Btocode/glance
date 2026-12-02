@@ -1010,10 +1010,12 @@ def main(argv: list[str] | None = None) -> int:
     log_event("glanced_started", tray=tray.available)
     from glance.daemon.stall import StallWatch
 
-    StallWatch(GLib.timeout_add).start()  # logs what blocks the main loop, if anything does
+    stall_watch = StallWatch(GLib.timeout_add)
+    stall_watch.start()  # logs what blocks the main loop, if anything does
     try:
         Gtk.main()
     finally:
+        stall_watch.stop()  # shutting down is not a stall
         log_event("glanced_stopping")
         # Nothing on screen and no key grabbed first, so a slow step below can never leave
         # the desktop's Esc/Tab/Enter captured; then the children, the AI work and the

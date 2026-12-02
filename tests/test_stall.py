@@ -33,3 +33,11 @@ def test_where_names_glance_frames_only():
                   fake("/x/src/glance/daemon/main.py", 99, "main")))
     assert stall.where(f) == ["features/selection_actions.py:12:on_input",
                               "daemon/main.py:99:main"]
+
+
+def test_where_makes_every_location_a_safe_log_token():
+    def fake(name):
+        code = type("C", (), {"co_filename": "/x/src/glance/daemon/main.py", "co_name": name})()
+        return type("F", (), {"f_code": code, "f_lineno": 7, "f_back": None})()
+
+    assert stall.where(fake("<lambda>")) == ["daemon/main.py:7:_lambda_"]
