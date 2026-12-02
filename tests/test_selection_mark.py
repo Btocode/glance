@@ -735,3 +735,50 @@ def test_voice_goes_with_a_reply_in_the_ctx(b):
     b.overlay.asked[-1][1]("", True)
     (call,) = [c for c in b.rig.backend.calls if c.kind == "rewrite"]
     assert call.ctx.voice == "British spelling"
+
+
+def test_xwatch_a_quick_jiggle_is_a_click_a_slow_short_drag_is_not():
+    """A touchpad tap to deselect moves the pointer a little, and Chromium apps announce a
+    selection again on its release: that is no new selection."""
+    from Xlib.ext import xinput
+
+    for held_ms, expected in ((100, ("settled", 125, 80, 0)), (600, ("settled", 125, 80))):
+        w, clock, out = _xwatch()
+        w._root.at = (100, 80)
+        w._raw(xinput.RawButtonPress, _raw(1))
+        clock.advance(held_ms)
+        w._owner_changed(0x400001)
+        w._root.at = (125, 80)
+        w._raw(xinput.RawButtonRelease, _raw(1))
+        _Q.mask = 0
+        try:
+            clock.advance(sb.SETTLE_MS + 200)
+        finally:
+            _Q.mask = 1 << 8
+        assert out == [expected]
+
+
+def _answer(b):
+    _bar(b)
+    b.bar.act("explain")
+    assert b.overlay.panel is not None and b.overlay.panel.mode == "result"
+
+
+def test_a_click_outside_glance_closes_the_answer(b):
+    _answer(b)
+    assert b.watch.armed[-1]  # clicks are reported while the answer is up
+    b.bar.on_input("key")  # typing (a follow-up entry is Glance's own) leaves it
+    assert b.overlay.panel is not None
+    b.overlay.glance_hit = lambda x, y: True  # a click on the panel itself
+    b.bar.on_input("click", 10, 10)
+    assert b.overlay.panel is not None
+    b.overlay.glance_hit = lambda x, y: False  # a click anywhere else
+    b.bar.on_input("click", 900, 700)
+    assert b.overlay.panel is None and not b.watch.armed[-1]
+
+
+def test_a_follow_up_entry_keeps_the_answer_where_glance_cannot_tell(b):
+    _answer(b)
+    b.bar.follow_up()
+    b.bar.on_input("click", 900, 700)  # in the entry, as far as this overlay knows
+    assert b.overlay.panel is not None

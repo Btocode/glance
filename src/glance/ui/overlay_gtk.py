@@ -594,6 +594,18 @@ class GtkOverlay:
         if self._sel.get_visible():
             self._sel.hide()
 
+    def glance_hit(self, x: int, y: int) -> bool:
+        """Is (x, y) on any of Glance's own windows on screen (every toplevel of this
+        process is one: the mark, the bar, the panel, an entry, the strip)?"""
+        for win in Gtk.Window.list_toplevels():
+            if not win.get_visible() or win.get_window() is None:
+                continue
+            wx, wy = win.get_window().get_origin()[1:]
+            ww, wh = win.get_size()
+            if wx <= x < wx + ww and wy <= y < wy + wh:
+                return True
+        return False
+
     def selmark_hit(self, x: int, y: int) -> bool:
         """Is (x, y) on the mark or the bar? (A click there must not hide it.)"""
         if not self._sel.get_visible():

@@ -115,6 +115,7 @@ class SelectionActions:
         self._cfg = cfg
         self._overlay = overlay
         self._clock = clock
+        self._prompting = False  # an ask_text entry of ours is up
         self._notifier = notifier
         self._run_bg = run_bg
         self._run_read = run_read or run_bg
@@ -193,17 +194,47 @@ class SelectionActions:
 
     def on_cleared(self) -> None:
         self._ticket += 1
+        if self._mark is not None:
+            log_event("selection_mark_hidden", reason="cleared")
         self.hide()
 
     def on_input(self, kind: str, x: int = 0, y: int = 0) -> None:
-        """A key, scroll, click or focus change while the mark (or bar) is up."""
+        """A key, scroll, click or focus change while the mark (or bar), or the result
+        panel, is up. A click anywhere but on Glance's own windows puts them away."""
         if self._mark is None:
+            if self._res is not None and kind == "click" and not self._on_glance(x, y):
+                log_event("selection_result_closed", reason="click_outside")
+                self.close()
             return
-        if kind == "click":
-            hit = getattr(self._overlay, "selmark_hit", None)
-            if hit is not None and hit(x, y):
-                return  # on the mark or the bar itself: its own click handler does the rest
+        if kind == "click" and self._on_glance(x, y):
+            return  # on the mark or the bar itself: its own click handler does the rest
+        log_event("selection_mark_hidden", reason=kind)
         self.hide()
+
+    def _prompt(self, prompt: str, on_done: Any, *args: Any, **kw: Any) -> None:
+        """The overlay's one-line entry (a follow-up, a language, a reply hint): while it is
+        up, a click is taken as on Glance where the overlay cannot tell (`glance_hit`)."""
+        self._prompting = True
+
+        def done(text: str, back: bool) -> None:
+            self._prompting = False
+            on_done(text, back)
+
+        self._overlay.ask_text(prompt, done, *args, **kw)
+
+    def _on_glance(self, x: int, y: int) -> bool:
+        """Is (x, y) on one of Glance's own windows (the mark, the bar, the panel, an entry)?"""
+        hit = getattr(self._overlay, "glance_hit", None)
+        if hit is not None:
+            return bool(hit(x, y))
+        if self._prompting:
+            return True
+        sel = getattr(self._overlay, "selmark_hit", None)
+        if sel is not None and sel(x, y):
+            return True
+        geo = getattr(self._overlay, "panel_geometry", None)
+        g = geo() if geo is not None else None
+        return g is not None and g[0] <= x < g[0] + g[2] and g[1] <= y < g[1] + g[3]
 
     def _typing(self) -> bool:
         t = self._typed_at
@@ -284,7 +315,8 @@ class SelectionActions:
             return
         self._cancel(m, "idle")
         self._cancel(m, "opener")
-        self._watch.arm(False)
+        if self._res is None:
+            self._watch.arm(False)
         self._overlay.hide_selmark()
 
     @property
@@ -338,6 +370,7 @@ class SelectionActions:
         m = self._mark
         if m is not None and not m.hovered:
             m.idle = None
+            log_event("selection_mark_hidden", reason="idle")
             self.hide()
 
     @staticmethod
@@ -416,7 +449,7 @@ class SelectionActions:
             res.state = "ready"
             self._render()
         elif key == "reply":
-            self._overlay.ask_text(REPLY_PROMPT, lambda what, _back: self._start(
+            self._prompt(REPLY_PROMPT, lambda what, _back: self._start(
                 active, text, point, "reply", what.strip() or None))
         elif key == "fix":
             self._fix(active, text, point)
@@ -648,7 +681,7 @@ class SelectionActions:
             if key.startswith("lang:"):
                 self._translate_to(r.window, r.text, r.xy, key[5:])
             elif key == "lang_other":
-                self._overlay.ask_text(TRANSLATE_PROMPT, lambda lang, _back: self._res is r
+                self._prompt(TRANSLATE_PROMPT, lambda lang, _back: self._res is r
                                        and self._translate_to(r.window, r.text, r.xy, lang))
             return
         if r is None or not r.from_shot or key not in dict(self._result_actions(r)):
@@ -717,7 +750,7 @@ class SelectionActions:
         r = self._res
         if r is None or r.private:
             return
-        self._overlay.ask_text(FOLLOW_PROMPT, lambda q, _back: self._ask(r, q))
+        self._prompt(FOLLOW_PROMPT, lambda q, _back: self._ask(r, q))
 
     def _ask(self, r: _Result, question: str) -> None:
         q = question.strip()
@@ -728,11 +761,14 @@ class SelectionActions:
         self._ask_ai(r, "ask", q)
 
     def close(self) -> None:
+        self._prompting = False
         r, self._res = self._res, None
         if r is not None:
             if r.state == "loading" and self._supervisor is not None:
                 self._supervisor.cancel_all()
             self._overlay.hide_panel()
+            if self._mark is None:
+                self._watch.arm(False)
 
     def _verified_edit(self, r: _Result) -> Any:
         """The edit for the verified path: the daemon sees this very field and the selection
@@ -771,6 +807,7 @@ class SelectionActions:
             actions=self._result_actions(r), copied=r.copied,
             origin=None if not r.from_shot else "shot_text" if r.action == "text" else "shot"))
         self._overlay.show_panel(view, *r.xy)
+        self._watch.arm(True)  # a click outside Glance closes the panel
 
 
 TRANSLATE_PROMPT = "Translate to which language?"

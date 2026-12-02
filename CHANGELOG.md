@@ -18,6 +18,12 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
   (instead of an "Image copied to the clipboard" line), and its card stays open.
 
 ### Fixed
+- After you deselect text (a click or touchpad tap that moves the pointer a little), the
+  selection mark no longer comes back: Chromium and Electron apps announce a selection again
+  on that release, and a quick short jiggle is now taken as a click, not a drag.
+- A click anywhere outside Glance closes the answer panel of a selection action (Explain,
+  Translate…), as it already hid the mark and the bar; clicks on the panel or its follow-up
+  entry do not. Why the mark hid is logged (the reason only).
 - The selection mark no longer shows up after a mere click (some apps take the selection
   on a click, e.g. an address bar selecting all of itself) or a double-clicked single word
   on X11: it needs text dragged over, or a triple-clicked line. A double-click counts as one

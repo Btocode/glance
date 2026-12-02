@@ -34,6 +34,10 @@ from glance.ui.selection_bar import SETTLE_MS
 POLL_MS = 80          # while the button is held: is it up yet
 RECENT_RELEASE_S = 0.6  # an owner change this soon after a release is the mouse's
 DRAG_MIN_PX = 12      # a press and release closer than this is a click, not a drag
+# ... and so is a quick jiggle: a touchpad tap to deselect moves the pointer a little, and
+# Chromium/Electron apps announce a selection again on its release
+JIGGLE_PX = 40        # moved less than this ...
+JIGGLE_S = 0.25       # ... within this long (a real drag-select takes longer or goes further)
 MULTI_CLICK_S = 0.5   # presses this close in time (and place) are one double/triple click
 MULTI_CLICK_PX = 6
 CLICK, WORD = 0, 1    # `length` for a mere click (never a mark) and a double-clicked word
@@ -55,6 +59,7 @@ class XlibSelectionWatch:
         self._settling: Any = None
         self._press: tuple[int, int] | None = None  # where the left button went down
         self._press_at = -1e9
+        self._held_s = 0.0  # how long the left button was last held
         self._clicks = 0  # 1, 2 (double-click), 3 (triple-click) ...
         self._on_settled: Callable[..., None] = lambda x, y, length=None: None
         self._on_cleared: Callable[[], None] = lambda: None
@@ -178,6 +183,7 @@ class XlibSelectionWatch:
         elif evtype == xinput.RawButtonRelease and detail == 1:
             self._held = False
             self._released_at = self._now()
+            self._held_s = self._released_at - self._press_at
 
     def _owner_changed(self, owner: int) -> None:
         if not owner:
@@ -238,7 +244,9 @@ class XlibSelectionWatch:
         a real selection), WORD (a double-click) or CLICK (no drag: not a selection)."""
         if self._press is None or self._clicks >= 3:
             return None
-        if max(abs(x - self._press[0]), abs(y - self._press[1])) >= DRAG_MIN_PX:
+        moved = max(abs(x - self._press[0]), abs(y - self._press[1]))
+        quick = 0 <= self._held_s < JIGGLE_S
+        if moved >= DRAG_MIN_PX and not (quick and moved < JIGGLE_PX):
             return None
         return WORD if self._clicks == 2 else CLICK
 
