@@ -201,6 +201,7 @@ class SelectionActions:
     def on_input(self, kind: str, x: int = 0, y: int = 0) -> None:
         """A key, scroll, click or focus change while the mark (or bar), or the result
         panel, is up. A click anywhere but on Glance's own windows puts them away."""
+        log_event("selection_input", kind=kind)  # its time says how soon Glance saw it
         if self._mark is None:
             if self._res is not None and kind == "click" and not self._on_glance(x, y):
                 log_event("selection_result_closed", reason="click_outside")

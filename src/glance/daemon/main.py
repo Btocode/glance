@@ -1008,6 +1008,9 @@ def main(argv: list[str] | None = None) -> int:
     # No AI chosen (or the chosen one gone) but one is connected: use it, and say so.
     repeat(clock, AUTO_CHOOSE_FIRST_MS, AUTO_CHOOSE_EVERY_MS, auto_choose)
     log_event("glanced_started", tray=tray.available)
+    from glance.daemon.stall import StallWatch
+
+    StallWatch(GLib.timeout_add).start()  # logs what blocks the main loop, if anything does
     try:
         Gtk.main()
     finally:
