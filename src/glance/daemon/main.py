@@ -44,7 +44,7 @@ from glance.paths import update_log_path
 from glance.ui.ports import NotifierPort
 from glance.update import CHECK_EVERY_S, CHECK_FIRST_S, UpdateState, launch_update
 
-POLL_CHILDREN_MS = 100  # restart <= 2 s: a death is seen within 100 ms
+POLL_CHILDREN_MS = 1000  # a death is seen within 1 s (capture: at once, its socket closes)
 HARPER_MISSING = ("Glance: the grammar checker is not installed",
                   "Run scripts/fetch-harper.sh in the Glance folder, then start glanced again.")
 HARPER_FAILED = ("Glance: the grammar checker keeps stopping",

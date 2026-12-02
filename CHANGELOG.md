@@ -17,6 +17,9 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 - One spare AI process per focused field instead of two: the check's. A rewrite's spare
   starts once you ask for a rewrite (so the next tone is quick), and spares stop after 2
   idle minutes instead of 10. Each spare holds about 195 MB.
+- Fewer wake-ups (battery): glanced looks at its child processes once a second instead of
+  ten times (a crash of glance-capture is still seen at once), and its stall watch beats
+  twice a second.
 
 ## [0.6.2] - 2026-12-02
 
