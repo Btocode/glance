@@ -9,6 +9,13 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-02
+
+### Added
+- `[general] grammar_sleep_min` (default 5): minutes without a check before the local
+  grammar checker is stopped to give its memory back; 0 keeps it running inside Glance.
+  `glance status` shows `grammar_asleep`.
+
 ### Changed
 - Lighter on memory: the local grammar checker runs as its own process (harper-ls) and is
   stopped after 5 minutes without a check (`[general] grammar_sleep_min`, 0 keeps it in
@@ -239,7 +246,8 @@ The first public version, for Linux on X11.
   systemd user unit.
 - MIT licence, contributing guide, code of conduct and security policy.
 
-[Unreleased]: https://github.com/Btocode/glance/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/Btocode/glance/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/Btocode/glance/releases/tag/v0.6.3
 [0.6.2]: https://github.com/Btocode/glance/releases/tag/v0.6.2
 [0.6.0]: https://github.com/Btocode/glance/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Btocode/glance/releases/tag/v0.5.0
