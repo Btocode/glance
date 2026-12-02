@@ -24,20 +24,23 @@ def test_a_stall_is_logged_once_with_where_then_how_long(capsys):
 
 
 def test_where_names_glance_frames_only():
-    def fake(path, line, name, back=None):
-        code = type("C", (), {"co_filename": path, "co_name": name})()
-        return type("F", (), {"f_code": code, "f_lineno": line, "f_back": back})()
+    def fake(module, line, name, back=None):
+        code = type("C", (), {"co_name": name})()
+        return type("F", (), {"f_code": code, "f_lineno": line, "f_back": back,
+                              "f_globals": {"__name__": module}})()
 
-    f = fake("/x/src/glance/features/selection_actions.py", 12, "on_input",
-             fake("/usr/lib/python3/gi/overrides.py", 3, "x",
-                  fake("/x/src/glance/daemon/main.py", 99, "main")))
-    assert stall.where(f) == ["features/selection_actions.py:12:on_input",
-                              "daemon/main.py:99:main"]
+    # a checkout under a folder named glance (CI) is no Glance code: the module decides
+    f = fake("glance.features.selection_actions", 12, "on_input",
+             fake("gi.overrides", 3, "x", fake("glance.daemon.main", 99, "main",
+                                               fake("test_stall", 5, "test"))))
+    assert stall.where(f) == ["features.selection_actions:12:on_input",
+                              "daemon.main:99:main"]
 
 
 def test_where_makes_every_location_a_safe_log_token():
     def fake(name):
-        code = type("C", (), {"co_filename": "/x/src/glance/daemon/main.py", "co_name": name})()
-        return type("F", (), {"f_code": code, "f_lineno": 7, "f_back": None})()
+        code = type("C", (), {"co_name": name})()
+        return type("F", (), {"f_code": code, "f_lineno": 7, "f_back": None,
+                              "f_globals": {"__name__": "glance.daemon.main"}})()
 
-    assert stall.where(fake("<lambda>")) == ["daemon/main.py:7:_lambda_"]
+    assert stall.where(fake("<lambda>")) == ["daemon.main:7:_lambda_"]

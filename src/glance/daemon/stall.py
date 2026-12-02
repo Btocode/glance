@@ -19,22 +19,21 @@ from typing import Any
 
 from glance.log import log_event
 
-BEAT_MS = 100
-STALL_S = 0.5  # a click handled this late is noticeably late
-CHECK_S = 0.25
+BEAT_MS = 500   # few wake-ups: a laptop's battery pays for each one
+STALL_S = 1.2   # no beat for this long: blocked (for over ~0.7 s past a missed beat)
+CHECK_S = 0.5
 MAX_FRAMES = 6
 _UNSAFE = re.compile(r"[^A-Za-z0-9_.:/+-]")  # what a log token may not hold ("<lambda>")
 
 
 def where(frame: Any, max_frames: int = MAX_FRAMES) -> list[str]:
-    """The innermost Glance frames of a stack, innermost first, each "module.py:line:fn"
+    """The innermost Glance frames of a stack, innermost first, each "module:line:fn"
     (a short log token: code locations, no values)."""
     out: list[str] = []
     while frame is not None and len(out) < max_frames:
-        code = frame.f_code
-        path = code.co_filename
-        if "/glance/" in path:
-            at = f"{path.rsplit('/glance/', 1)[1]}:{frame.f_lineno}:{code.co_name}"
+        name = str(frame.f_globals.get("__name__", ""))
+        if name == "glance" or name.startswith("glance."):  # Glance's own code, by module
+            at = f"{name.removeprefix('glance.')}:{frame.f_lineno}:{frame.f_code.co_name}"
             out.append(_UNSAFE.sub("_", at)[-64:])
         frame = frame.f_back
     return out or ["outside_glance"]
