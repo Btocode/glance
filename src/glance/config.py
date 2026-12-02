@@ -31,6 +31,7 @@ CORRECTION_MODES = ("minimal", "fluent")
 # checker's findings only show when no AI answers. "local": the local checker's findings show
 # at once and the AI's are added (the behaviour before 0.5).
 CHECKERS = ("ai", "local")
+GRAMMAR_SLEEP_MAX_MIN = 240  # `[general] grammar_sleep_min`: 0 (never) to 4 hours
 # `[general] check_languages`: "auto" (default) — text confidently in another language is not
 # given the (English-only) local checker's findings; the AI checks it in its own language.
 # "english": every text is checked as English (the behaviour before).
@@ -84,6 +85,11 @@ class GeneralCfg:
     correction: str = "minimal"  # CORRECTION_MODES
     checker: str = "ai"  # CHECKERS
     check_languages: str = "auto"  # CHECK_LANGUAGES
+    # The local grammar checker runs as its own process (harper-ls) and is stopped after this
+    # many minutes without a check: ~170 MB back while you are not writing; the next check
+    # starts it again (~0.7 s, off the main loop). 0: keep it in Glance's own process
+    # (a little faster, never freed).
+    grammar_sleep_min: int = 5
     hotkeys: dict[str, str] = field(default_factory=_default_hotkeys)
 
 
@@ -382,6 +388,9 @@ def _parse(data: dict[str, Any]) -> Config:
     if general.check not in CHECK_MODES:
         log_event("config_value_ignored", key="general.check")
         general = dataclasses.replace(general, check=GeneralCfg.check)
+    if not 0 <= general.grammar_sleep_min <= GRAMMAR_SLEEP_MAX_MIN:
+        log_event("config_value_ignored", key="general.grammar_sleep_min")
+        general = dataclasses.replace(general, grammar_sleep_min=GeneralCfg.grammar_sleep_min)
     if general.checker not in CHECKERS:
         log_event("config_value_ignored", key="general.checker")
         general = dataclasses.replace(general, checker=GeneralCfg.checker)

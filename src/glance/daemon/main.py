@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -289,6 +290,13 @@ def _in_thread(fn: Callable[[], None]) -> None:
     threading.Thread(target=fn, name="glance-harper-start", daemon=True).start()
 
 
+def _daemon_timer(delay_s: float, fn: Callable[[], None]) -> Any:
+    t = threading.Timer(delay_s, fn)
+    t.daemon = True
+    t.start()
+    return t
+
+
 class _HarperRun:
     """One life of harper-ls, shaped like a Popen for ChildSupervisor."""
 
@@ -321,8 +329,8 @@ class _HarperRun:
             log_event("harper_stop_failed", kind=type(e).__name__)
 
     def poll(self) -> int | None:
-        if self._state == "starting":
-            return None
+        if self._state in ("starting", "asleep"):
+            return None  # asleep: stopped on purpose (no check for a while), not dead
         if self._state == "running" and self._owner._client.alive:
             return None
         self._state = "dead"
@@ -345,28 +353,92 @@ class _HarperRun:
 class SupervisedHarper:
     """GrammarPort over a HarperClient that a ChildSupervisor restarts through `spawn`.
 
-    `alive` is true only for a client that finished starting and still runs, so the
-    controller shows the degraded state for a dead, restarting or half-started harper-ls.
-    Starting happens on a thread (it can take seconds); `on_change` is called, possibly on
-    that thread, whenever `alive` may have changed.
+    `alive` is true only for a client that finished starting and still runs (or sleeps), so
+    the controller shows the degraded state for a dead, restarting or half-started
+    harper-ls. Starting happens on a thread (it can take seconds); `on_change` is called,
+    possibly on that thread, whenever `alive` may have changed.
+
+    `sleep_s` > 0 (`[general] grammar_sleep_min`, a harper-ls process of its own): after that
+    long without a check the process is stopped, its memory back; the next `check` (always
+    on a worker thread, never the main loop) starts it again and then checks. A timer thread
+    that sleeps between checks: no wake-ups while idle.
     """
 
     def __init__(self, client: Any, on_change: Callable[[], None],
-                 run_thread: Callable[[Callable[[], None]], None] = _in_thread) -> None:
+                 run_thread: Callable[[Callable[[], None]], None] = _in_thread,
+                 sleep_s: float = 0.0, now: Callable[[], float] = time.monotonic,
+                 timer: Callable[[float, Callable[[], None]], Any] | None = None) -> None:
         self._client = client
         self._on_change = on_change
         self._run_thread = run_thread
         self._ready = False
+        self._sleep_s = sleep_s
+        self._now = now
+        self._timer = timer or _daemon_timer
+        self._run: _HarperRun | None = None
+        self._lock = threading.Lock()  # one check, sleep or wake at a time
+        self._used = now()
+        self._pending: Any = None
 
     @property
     def alive(self) -> bool:
+        run = self._run
+        if run is not None and run._state == "asleep":
+            return True  # stopped on purpose; the next check starts it
         return self._ready and bool(self._client.alive)
 
+    @property
+    def asleep(self) -> bool:
+        return self._run is not None and self._run._state == "asleep"
+
     def check(self, text: str) -> list[Any]:
-        return self._client.check(text) if self.alive else []
+        with self._lock:
+            self._used = self._now()
+            if self.asleep:
+                self._wake()
+            found = self._client.check(text) if self.alive else []
+        self._arm()
+        return found
 
     def spawn(self) -> _HarperRun:
-        return _HarperRun(self)
+        self._run = _HarperRun(self)
+        self._arm()
+        return self._run
+
+    def _arm(self) -> None:
+        """(Re)start the idle timer: it fires once, `sleep_s` after the last check."""
+        if self._sleep_s <= 0:
+            return
+        if self._pending is not None:
+            self._pending.cancel()
+        self._pending = self._timer(self._sleep_s, self._maybe_sleep)
+
+    def _maybe_sleep(self) -> None:
+        with self._lock:
+            run = self._run
+            if run is None or run._state != "running":
+                return
+            if self._now() - self._used < self._sleep_s:
+                return  # a check came in meanwhile: its own timer will decide
+            run._stop_quietly()
+            run._state = "asleep"
+            log_event("grammar_asleep", after_s=round(self._sleep_s))
+
+    def _wake(self) -> None:
+        """(Under _lock, on a worker thread.) Start the stopped checker again."""
+        run = self._run
+        assert run is not None
+        t0 = self._now()
+        try:
+            self._client.start()
+        except Exception as e:  # noqa: BLE001 - the supervisor restarts it as for any death
+            log_event("harper_start_failed", kind=type(e).__name__)
+            run._state = "dead"
+            self._set_ready(False)
+            return
+        run._state = "running"
+        self._set_ready(True)
+        log_event("grammar_woke", ms=round((self._now() - t0) * 1000))
 
     def _set_ready(self, ready: bool) -> None:
         if ready != self._ready:
@@ -637,9 +709,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"glanced: no tray icon; to get one run: {INSTALL_HINT}", file=sys.stderr)
 
     link = CaptureLink(clock.post)
-    grammar_client = make_grammar_client(harper_bin(), dictionary_path())
+    sleep_min = watcher.current.general.grammar_sleep_min
+    grammar_client = make_grammar_client(harper_bin(), dictionary_path(), sleeps=sleep_min > 0)
     harper = SupervisedHarper(grammar_client,
-                              on_change=lambda: clock.post(lambda: controller.recheck()))
+                              on_change=lambda: clock.post(lambda: controller.recheck()),
+                              sleep_s=sleep_min * 60 if grammar_client.engine == "harper-ls"
+                              else 0.0)
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="glance-bg")
     # AI calls block for seconds: they get their own threads, so grammar checks never wait
     # behind them. The supervisor's lanes decide what actually runs at the same time.

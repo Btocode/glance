@@ -9,6 +9,15 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 
 ## [Unreleased]
 
+### Changed
+- Lighter on memory: the local grammar checker runs as its own process (harper-ls) and is
+  stopped after 5 minutes without a check (`[general] grammar_sleep_min`, 0 keeps it in
+  Glance's process as before): about 170 MB back while you are not writing; the next check
+  starts it again in about 0.7 s, off the main loop. `glance status` says `grammar_asleep`.
+- One spare AI process per focused field instead of two: the check's. A rewrite's spare
+  starts once you ask for a rewrite (so the next tone is quick), and spares stop after 2
+  idle minutes instead of 10. Each spare holds about 195 MB.
+
 ## [0.6.2] - 2026-12-02
 
 The first release with these changes: v0.6.1 was tagged but its build failed, so it was

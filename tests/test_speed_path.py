@@ -110,9 +110,10 @@ def test_idle_spare_is_stopped(log):
     b.spare_idle_s = 0.2
     b.prepare(CTX)
     b.wait_warm()
-    spare, warm = b._idle["analyze"], b._idle["rewrite"]
-    assert wait_until(lambda: "analyze" not in b._idle and "rewrite" not in b._idle)
-    assert wait_until(lambda: not spare.alive and not warm.alive)
+    assert set(b._idle) == {"analyze"}  # one spare per focus: for the check
+    spare = b._idle["analyze"]
+    assert wait_until(lambda: "analyze" not in b._idle)
+    assert wait_until(lambda: not spare.alive)
     b.prepare(CTX)  # the next focus starts one again
     b.wait_warm()
     assert b._idle["analyze"].alive

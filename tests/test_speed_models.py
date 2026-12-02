@@ -284,10 +284,13 @@ def test_models_follow_the_config(tmp_path):
 def test_real_claude_backend_warm_lifecycle(log):
     b = make(log)  # fresh: off
     assert not b._warm_on
-    b.set_warm(True)  # turning it on starts the idle process by itself
+    b.set_warm(True)  # on: nothing yet (memory): the next field focus starts a spare
     b.wait_warm()
-    assert set(b._idle) == {"rewrite"}  # analyze runs cold: faster (see backends/claude.py)
-    proc = b._idle["rewrite"]
+    assert b._idle == {}
+    b.prepare(CTX)  # a field got the focus: one spare, for its next check
+    b.wait_warm()
+    assert set(b._idle) == {"analyze"}
+    proc = b._idle["analyze"]
     assert proc.alive
     b.set_warm(False)  # switched away: the idle processes are killed
     assert b._idle == {} and not proc.alive
@@ -305,14 +308,14 @@ def test_supervisor_with_claude_chosen_warms_then_second_call_uses_it(tmp_path, 
         clock, lambda: False, lambda s: None, config_path=tmp_path / "config.toml")
     sup.sync()
     claude.wait_warm()
-    assert set(claude._idle) == {"rewrite"}  # an idle process before any call
-    sup.analyze("hello", CTX)  # analyze runs cold: one `-p` call, no schema turn
+    assert claude._idle == {}  # nothing held before a field is focused
+    assert "".join(sup.rewrite("first", "friendlier", CTX))  # the first rewrite is cold ...
     claude.wait_warm()
-    assert "".join(sup.rewrite("again", "friendlier", CTX))  # the rewrite is warm
+    assert set(claude._idle) == {"rewrite"}  # ... and leaves a spare for the next one
+    assert "".join(sup.rewrite("again", "friendlier", CTX))  # the next tone is warm
     claude.wait_warm()
     recs = records(log)
-    assert len(recs) == 2 and "--input-format" not in recs[0]["argv"]
-    assert "--input-format" in recs[1]["argv"]
+    assert len(recs) == 2 and "--input-format" in recs[1]["argv"]
     claude.set_warm(False)
 
 
@@ -326,7 +329,8 @@ def test_model_change_restarts_the_idle_process(log):
     assert proc.alive  # unchanged: kept
     b.set_model("sonnet")
     b.wait_warm()
-    assert not proc.alive and b.model == "sonnet" and b._idle["rewrite"] is not proc
+    # the old model's spare is stopped; the next focus or rewrite starts one with the new
+    assert not proc.alive and b.model == "sonnet" and "rewrite" not in b._idle
     b.close()
 
 

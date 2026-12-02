@@ -27,8 +27,8 @@ from __future__ import annotations
 
 import os
 import threading
-from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from glance.grammar.issues import HarperLint, Issue, harper_issues
@@ -156,10 +156,16 @@ class NativeHarperClient:
 
 
 def make_client(binary: Path, user_dict: Path, environ: dict[str, str] | None = None,
-                **kwargs: Any) -> Any:
-    """The grammar client glanced runs: in-process Harper when available, else harper-ls."""
+                sleeps: bool = False, **kwargs: Any) -> Any:
+    """The grammar client glanced runs: in-process Harper when available, else harper-ls.
+    `sleeps`: the checker is stopped when idle (`[general] grammar_sleep_min`), which only
+    gives memory back from a process of its own: harper-ls, when it is installed."""
     from glance.grammar.harper import HarperClient
 
+    env = os.environ if environ is None else environ
+    asked_native = env.get(ENGINE_ENV, "").strip().lower() == NATIVE  # an explicit choice wins
+    if sleeps and not asked_native and binary.is_file() and os.access(binary, os.X_OK):
+        return HarperClient(binary, user_dict, **kwargs)
     if engine_choice(environ) == NATIVE:
         return FallbackClient(NativeHarperClient(user_dict),
                               lambda: HarperClient(binary, user_dict, **kwargs))

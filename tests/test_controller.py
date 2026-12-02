@@ -665,7 +665,7 @@ def test_status_contains_no_text(rig):
     assert st == {
         "paused": False, "pause_remaining_s": None,
         "field": {"wm_class": "gedit", "gated": None, "len": len(TEH)},
-        "local_issues": 1, "capture_connected": True, "harper_alive": True,
+        "local_issues": 1, "capture_connected": True, "harper_alive": True, "grammar_asleep": False,
     }
 
 

@@ -250,6 +250,7 @@ class Controller:
             "local_issues": sum(1 for i in self._issues if i.source == "harper"),
             "capture_connected": self._connected(),
             "harper_alive": bool(self._grammar.alive),
+            "grammar_asleep": bool(getattr(self._grammar, "asleep", False)),
         }
         for provider in self.extra_status:
             out.update(self._call("extra_status", provider, default={}))

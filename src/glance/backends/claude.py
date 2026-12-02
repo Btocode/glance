@@ -87,7 +87,7 @@ def claude_usage(obj: dict) -> Usage | None:
 UNKNOWN_EFFORT = "unknown_effort"  # BackendError.detail: the CLI does not know `--effort`
 _UNKNOWN_OPTION = re.compile(r"unknown option.{0,8}--effort", re.IGNORECASE)
 PRIMER = "<"  # written to a spare process at once: every request starts with a tag
-SPARE_IDLE_S = 600.0  # a spare process unused this long is stopped (memory back)
+SPARE_IDLE_S = 120.0  # a spare process unused this long is stopped (~195 MB back)
 
 
 def _raise_if_error(obj: dict) -> None:
@@ -187,11 +187,9 @@ class ClaudeBackend(BaseBackend):
 
     def set_warm(self, on: bool) -> None:
         """On or off; turning it off kills the idle processes (memory back at once)."""
-        was, self.warm = self.warm, on
+        self.warm = on
         if not on:
-            self.close()
-        elif not was:
-            self.prewarm("rewrite")
+            self.close()  # spares start at the next field focus (`prepare`) when on
 
     def set_model(self, model: str) -> None:
         before = self.model
@@ -211,9 +209,7 @@ class ClaudeBackend(BaseBackend):
         return dropped
 
     def _restart_warm(self) -> None:
-        self.close()
-        if self._warm_on:
-            self.prewarm("rewrite")
+        self.close()  # the next field focus (`prepare`) starts spares with the new model
 
     def prewarm(self, kind: str, system: str | None = None) -> None:
         """Start an idle process for `kind` in the background. One per kind, at most.
@@ -231,11 +227,12 @@ class ClaudeBackend(BaseBackend):
             self._spawner.submit(self._spawn_idle, kind, system)
 
     def prepare(self, ctx: Ctx) -> None:
-        """A field got the focus: have the spare processes ready for its next calls."""
+        """A field got the focus: have a spare process ready for its next check. Only that
+        one (each spare holds ~195 MB): a rewrite's spare starts once a rewrite was asked
+        for, so the next tone or a follow-up is quick, and goes after `SPARE_IDLE_S`."""
         from glance.backends.prompts import analyze_system
 
         self.prewarm("analyze", analyze_system(ctx))
-        self.prewarm("rewrite")
 
     def wait_warm(self) -> None:
         """Block until the spawns asked for so far are done (tests)."""
@@ -382,7 +379,7 @@ class ClaudeBackend(BaseBackend):
         finally:
             if idle is not None:
                 idle.kill()
-                self.prewarm("rewrite")
+            self.prewarm("rewrite")  # rewrites come in runs (tones, a follow-up)
 
     @classmethod
     def _parse_stream(cls, lines: Iterator[str],
