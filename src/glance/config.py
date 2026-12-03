@@ -13,8 +13,6 @@ from pathlib import Path
 from typing import Any
 
 import tomli
-import tomlkit
-from tomlkit.exceptions import TOMLKitError
 
 from glance.clock import Clock, Handle
 from glance.log import log_event
@@ -489,6 +487,11 @@ def update_config(path: Path, dotted_key: str | tuple[str, ...], value: Any,
     dots of its own). `check(new_text)` runs before anything is written: when it raises
     (e.g. `validate_text`'s ConfigError) the file stays as it was.
     """
+    # tomlkit only here, where a file is written: glance-capture reads config and never
+    # writes it, and tomlkit (with what it pulls in) is several MB it would carry for nothing
+    import tomlkit
+    from tomlkit.exceptions import TOMLKitError
+
     target = path.resolve() if path.is_symlink() else path  # keep a symlinked dotfile a symlink
     try:
         doc = tomlkit.parse(target.read_text(encoding="utf-8"))

@@ -1,4 +1,4 @@
-"""AT-SPI adapter for the capture ports (needs an accessibility bus, and Wnck on X11 or Glance's
+"""AT-SPI adapter for the capture ports (needs an accessibility bus, and an X server or Glance's
 GNOME Shell extension on Wayland for the windows).
 
 Facts this module encodes, from docs/superpowers/spike/findings.md:
@@ -26,9 +26,7 @@ from typing import Any
 import gi
 
 gi.require_version("Atspi", "2.0")
-gi.require_version("Gdk", "3.0")
-gi.require_version("Wnck", "3.0")
-from gi.repository import Atspi, Gdk, GLib, Wnck
+from gi.repository import Atspi, GLib
 
 from glance.capture.ports import (
     A11yField,
@@ -179,7 +177,7 @@ class _AtspiField:
                 break
         raise A11yTimeout("ancestry")  # detached or absurdly deep: not a usable field
 
-    def _window(self) -> Wnck.Window:
+    def _window(self) -> Any:
         win = self._port.window_for(self.pid)
         if win is None:
             # No window carries this pid (a sandboxed app reports another one): there is no
@@ -363,22 +361,23 @@ class _AtspiField:
 
 
 class AtspiPort:
-    """A11yPort over AT-SPI events, with Wnck for the window a field belongs to."""
+    """A11yPort over AT-SPI events, with a Wnck-like screen for the window a field belongs
+    to: `XlibScreen` on X11 (window-manager properties), `ShellScreen` on GNOME Wayland."""
 
     def __init__(self, screen: Any = None) -> None:
-        """`screen` stands in for Wnck's screen: on GNOME Wayland the extension's
-        `ShellScreen`, whose windows also give the origin of WINDOW coordinates."""
+        """`screen`: on GNOME Wayland the extension's `ShellScreen`, whose windows also give
+        the origin of WINDOW coordinates; on X11 (None) an `XlibScreen`."""
         # No client-side cache: role, states and names must be the application's current
         # answer, since the privacy gate is evaluated on them.
         os.environ.setdefault("ATSPI_NO_CACHE", "1")
         self.window_coords = screen is not None
-        if screen is None:
-            Gdk.init([])
         Atspi.init()
         Atspi.set_timeout(TIMEOUT_MS, TIMEOUT_MS)
-        self._screen = Wnck.Screen.get_default() if screen is None else screen
-        if self._screen is None:
-            raise RuntimeError("no X11 screen")
+        if screen is None:
+            from glance.capture.windows_xlib import XlibScreen
+
+            screen = XlibScreen()  # raises when there is no X server
+        self._screen = screen
         self._screen.force_update()
         self._on_focus: Callable[[A11yField | None], None] | None = None
         self._on_change: Callable[[A11yField], None] | None = None
@@ -388,7 +387,7 @@ class AtspiPort:
         self._ignored: set[Atspi.Accessible] = set()   # event sources known to be irrelevant
         self._apps: dict[int, Atspi.Accessible] = {}
         self._app_miss: dict[int, float] = {}  # pid -> time before which not to rescan
-        self._followed: Wnck.Window | None = None  # the active window, for its geometry
+        self._followed: Any = None  # the active window, for its geometry
         self._follow_id = 0
         self._settle_id = 0
 
@@ -448,7 +447,7 @@ class AtspiPort:
         """True when the active window belongs to process `pid`."""
         return pid != 0 and pid == self._active_pid()
 
-    def window_for(self, pid: int) -> Wnck.Window | None:
+    def window_for(self, pid: int) -> Any:
         """The window of process `pid` to take class and geometry from, or None.
 
         Never another process's window: a field gated against the wrong window class could
@@ -496,7 +495,7 @@ class AtspiPort:
         self._follow_id = win.connect("geometry-changed", self._on_geometry) \
             if win is not None else 0
 
-    def _on_geometry(self, win: Wnck.Window) -> None:
+    def _on_geometry(self, win: Any) -> None:
         try:
             cur = self._current
             if cur is not None and self._on_change is not None and cur.pid \
@@ -517,7 +516,7 @@ class AtspiPort:
             self._on_change(cur)
         return False
 
-    def _on_active_window(self, _screen: Wnck.Screen, _previous: Wnck.Window | None) -> None:
+    def _on_active_window(self, _screen: Any, _previous: Any) -> None:
         try:
             self._follow_active()
             self._wake_active_tree()

@@ -9,6 +9,11 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 
 ## [Unreleased]
 
+### Changed
+- glance-capture is lighter (about 20 MB less): on X11 it follows the active window through
+  the window manager's own properties instead of Wnck and GDK, and it no longer loads the
+  config writer it never uses.
+
 ## [0.6.3] - 2026-12-02
 
 ### Added
