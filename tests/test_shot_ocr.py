@@ -212,3 +212,45 @@ def test_real_ocrs_on_a_tiny_image_when_present():
     surface.write_to_png(buf)
     o = core.Ocr(f"{models}/text-detection.onnx", f"{models}/text-recognition.onnx")
     assert o.png_text(buf.getvalue()).strip() == "Hello from Glance"
+
+
+def test_the_real_reader_runs_in_a_process_of_its_own_and_reads(tmp_path):
+    """ocrs in a short-lived worker: glanced never keeps its models (55-120 MB) after a Shot.
+    The image goes in on stdin, the text comes back on stdout."""
+    import io
+    import re
+
+    core = pytest.importorskip("glance_core")
+    if not hasattr(core, "Ocr"):
+        pytest.skip("glance_core < 0.3")
+    if not ocr.models_present(None):
+        pytest.skip("the OCR models are not downloaded here")
+    cairo = pytest.importorskip("cairo")
+    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, 900, 120)
+    cr = cairo.Context(surf)
+    cr.set_source_rgb(1, 1, 1)
+    cr.paint()
+    cr.set_source_rgb(0, 0, 0)
+    cr.set_font_size(36)
+    cr.move_to(20, 75)
+    cr.show_text("Build failed: connection refused")
+    buf = io.BytesIO()
+    surf.write_to_png(buf)
+
+    def rss() -> int:
+        return int(re.search(r"VmRSS:\s+(\d+)", open("/proc/self/status").read()).group(1))
+
+    before = rss()
+    text = ocr.OcrsEngine().text(buf.getvalue())
+    assert "connection refused" in text.lower()
+    assert rss() - before < 20_000  # KB: the reader's memory stayed in the worker
+    with pytest.raises(ocr.OcrUnavailable):
+        ocr.OcrsEngine().text(b"not a png")
+
+
+def test_a_worker_that_cannot_load_says_no_engine(tmp_path, monkeypatch):
+    bad = tmp_path / "bad.rten"
+    bad.write_bytes(b"x")
+    with pytest.raises(ocr.OcrUnavailable) as e:
+        ocr._isolated(bad, bad, b"png")
+    assert str(e.value) == ocr.NO_ENGINE

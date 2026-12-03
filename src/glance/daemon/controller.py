@@ -160,6 +160,10 @@ class Controller:
         # True: the local checker's findings are not shown for this text (the AI's check is
         # coming, `[general] checker = "ai"`); they come back when no AI answers.
         self.extra_local_hidden: list[Callable[[FieldSnapshot], bool]] = []
+        # True: do not run the local checker for this text at all (its findings would be
+        # hidden behind the AI's): it is not even started, its memory stays free. The AI
+        # coordinator calls `recheck()` when no AI answer came, and it runs then.
+        self.extra_local_skip: list[Callable[[FieldSnapshot], bool]] = []
         self.requested_gen: int | None = None
         self.extra_status: list[Callable[[], dict[str, Any]]] = []
         self.extra_use: list[Callable[[], bool]] = []
@@ -832,6 +836,12 @@ class Controller:
     def _on_local(self, _s: FieldSnapshot, gen: int) -> None:
         s = self.current
         if s is None or gen != self.generation:
+            return
+        if any(self._call("extra_local_skip", p, s, default=False)
+               for p in self.extra_local_skip):
+            self._local = []
+            self._checking = False
+            self.refresh()
             return
         if not self._grammar.alive:
             self._checking = False  # nothing will check it

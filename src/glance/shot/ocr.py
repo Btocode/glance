@@ -211,6 +211,9 @@ class OcrsEngine:
         core = self._module()
         if core is None or not hasattr(core, "Ocr"):
             raise OcrUnavailable(NO_ENGINE)
+        if self._core is None:  # the real engine: in a process of its own (see `_isolated`)
+            det, rec = ensure_models(self._dir, self._fetch)
+            return _isolated(det, rec, png)
         with self._lock:
             if self._ocr is None:
                 det, rec = ensure_models(self._dir, self._fetch)
@@ -225,6 +228,47 @@ class OcrsEngine:
         except (ValueError, RuntimeError) as e:
             log_event("ocr_failed", engine="ocrs", kind=type(e).__name__)
             raise OcrUnavailable(NOTHING) from None
+
+
+OCR_TIMEOUT_S = 30.0
+_LOAD_FAILED, _READ_FAILED = 3, 4  # the worker's exit codes
+
+
+def _isolated(det: Path, rec: Path, png: bytes) -> str:
+    """Read `png` with ocrs in a short-lived process: the models and the reader's buffers
+    (55-120 MB that its allocator never gave back while glanced ran) go away with it. About
+    70 ms more than a reader kept loaded. The image goes in and the text comes out through
+    pipes, never argv or a file."""
+    try:
+        done = subprocess.run([sys.executable, "-m", "glance.shot.ocr", "--worker", str(det),
+                               str(rec)], input=png, capture_output=True,
+                              timeout=OCR_TIMEOUT_S, check=False)
+    except (OSError, subprocess.SubprocessError) as e:
+        log_event("ocr_failed", engine="ocrs", kind=type(e).__name__)
+        raise OcrUnavailable(NOTHING) from None
+    if done.returncode == _LOAD_FAILED:
+        log_event("ocr_load_failed", kind="worker")
+        raise OcrUnavailable(NO_ENGINE)
+    if done.returncode != 0:
+        log_event("ocr_failed", engine="ocrs", kind=f"exit{done.returncode}")
+        raise OcrUnavailable(NOTHING)
+    return done.stdout.decode("utf-8", "replace")
+
+
+def _worker(argv: list[str]) -> int:
+    """`python -m glance.shot.ocr --worker DET REC`: the PNG on stdin, its text on stdout."""
+    try:
+        import glance_core
+
+        ocr = glance_core.Ocr(argv[0], argv[1])
+    except Exception:  # noqa: BLE001 - no core, bad models: the parent says "no engine"
+        return _LOAD_FAILED
+    try:
+        text = str(ocr.png_text(sys.stdin.buffer.read()))
+    except Exception:  # noqa: BLE001 - not a PNG, nothing readable
+        return _READ_FAILED
+    sys.stdout.buffer.write(text.encode("utf-8"))
+    return 0
 
 
 class TesseractEngine:
@@ -304,3 +348,7 @@ def extract_text(png: bytes, candidates: list[Any]) -> tuple[str, str]:
             return text, engine.name
         reason = NOTHING
     raise OcrUnavailable(reason)
+
+
+if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "--worker":
+    sys.exit(_worker(sys.argv[2:]))

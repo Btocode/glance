@@ -300,11 +300,12 @@ def _daemon_timer(delay_s: float, fn: Callable[[], None]) -> Any:
 class _HarperRun:
     """One life of harper-ls, shaped like a Popen for ChildSupervisor."""
 
-    def __init__(self, owner: SupervisedHarper) -> None:
+    def __init__(self, owner: SupervisedHarper, asleep: bool = False) -> None:
         self._owner = owner
-        self._state = "starting"  # starting | running | dead
+        self._state = "asleep" if asleep else "starting"  # + running | dead
         self._cancelled = False
-        owner._run_thread(self._start)
+        if not asleep:  # asleep: the first check starts it (`SupervisedHarper._wake`)
+            owner._run_thread(self._start)
 
     def _start(self) -> None:
         client = self._owner._client
@@ -367,8 +368,10 @@ class SupervisedHarper:
     def __init__(self, client: Any, on_change: Callable[[], None],
                  run_thread: Callable[[Callable[[], None]], None] = _in_thread,
                  sleep_s: float = 0.0, now: Callable[[], float] = time.monotonic,
-                 timer: Callable[[float, Callable[[], None]], Any] | None = None) -> None:
+                 timer: Callable[[float, Callable[[], None]], Any] | None = None,
+                 lazy: bool = False) -> None:
         self._client = client
+        self._lazy = lazy  # the first life starts asleep: nothing runs until a check needs it
         self._on_change = on_change
         self._run_thread = run_thread
         self._ready = False
@@ -401,8 +404,10 @@ class SupervisedHarper:
         return found
 
     def spawn(self) -> _HarperRun:
-        self._run = _HarperRun(self)
-        self._arm()
+        first = self._run is None
+        self._run = _HarperRun(self, asleep=first and self._lazy and self._sleep_s > 0)
+        if self._run._state != "asleep":
+            self._arm()
         return self._run
 
     def _arm(self) -> None:
@@ -710,11 +715,13 @@ def main(argv: list[str] | None = None) -> int:
 
     link = CaptureLink(clock.post)
     sleep_min = watcher.current.general.grammar_sleep_min
+    if os.environ.get("GLANCE_GRAMMAR_SLEEP_MIN", "").strip().isdigit():  # as GLANCE_GRAMMAR
+        sleep_min = int(os.environ["GLANCE_GRAMMAR_SLEEP_MIN"])
     grammar_client = make_grammar_client(harper_bin(), dictionary_path(), sleeps=sleep_min > 0)
     harper = SupervisedHarper(grammar_client,
                               on_change=lambda: clock.post(lambda: controller.recheck()),
                               sleep_s=sleep_min * 60 if grammar_client.engine == "harper-ls"
-                              else 0.0)
+                              else 0.0, lazy=True)
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="glance-bg")
     # AI calls block for seconds: they get their own threads, so grammar checks never wait
     # behind them. The supervisor's lanes decide what actually runs at the same time.

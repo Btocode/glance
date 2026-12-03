@@ -463,7 +463,8 @@ class GlanceUnderTest:
         from glance.protocol import SNAPSHOT, FieldSnapshot
 
         env = dict(self._session.env)
-        env.update(GLANCE_TEST="1", GLANCE_STRICT_LOG="1")
+        # GLANCE_GRAMMAR_SLEEP_MIN=0: harper-ls runs from the start (these tests supervise it)
+        env.update(GLANCE_TEST="1", GLANCE_STRICT_LOG="1", GLANCE_GRAMMAR_SLEEP_MIN="0")
         for name, sub in (("XDG_CONFIG_HOME", "cfg"), ("XDG_DATA_HOME", "data"),
                           ("XDG_RUNTIME_DIR", "rt"), ("XDG_STATE_HOME", "state"),
                           ("XDG_CACHE_HOME", "cache")):
@@ -706,7 +707,8 @@ class GlancedUnderTest:
                     "XDG_DATA_HOME": str(self.dirs["data"]),
                     "XDG_STATE_HOME": str(self.dirs["state"]),
                     "XDG_CACHE_HOME": str(self.dirs["cache"]),
-                    "GLANCE_STRICT_LOG": "1", "GLANCE_TEST": "1"}
+                    "GLANCE_STRICT_LOG": "1", "GLANCE_TEST": "1", "GLANCE_GRAMMAR_SLEEP_MIN": "0",
+                    "GLANCE_GRAMMAR": "harper-ls"}  # a harper-ls child, running from the start
         if backend == "fake":
             self.env["GLANCE_FAKE_BACKEND"] = "1"
         elif backend == "fake_cli":

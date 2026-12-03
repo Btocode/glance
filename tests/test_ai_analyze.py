@@ -612,3 +612,26 @@ def test_local_checker_shows_local_findings_at_once(tmp_path):
     rig = Rig(tmp_path, delay_ms=500, patterns=TYPO, checker=lambda: "local")
     rig.analyzed()
     assert [i.source for i in rig.c.issues if i.source == "harper"] == ["harper"]
+
+
+def test_ai_checker_does_not_even_run_the_local_checker_while_the_ai_answers(tmp_path):
+    """Lighter: with `checker = "ai"` and an AI that answers, the local checker's findings
+    would only be hidden, so it is not run at all (and its process never started). It runs
+    once the AI gave no corrected text for the text, and whenever the AI is not there."""
+    rig = Rig(tmp_path, delay_ms=500, patterns=TYPO, checker=lambda: "ai")
+    s = snap(text="another teh text")
+    rig.ai._ai = "ok"
+    assert rig.ai._local_skipped(s)
+    before = len(rig.harper.calls)
+    rig.c.handle_snapshot(s)
+    rig.c.recheck()  # the local check is due: skipped
+    assert len(rig.harper.calls) == before and not rig.c._local
+    rig.ai._no_answer = (s.field_id, s.text)  # the AI gave no corrected text for it
+    assert not rig.ai._local_skipped(s)
+    rig.ai._no_answer = None
+    for state in ("none", "limit", "off"):  # no AI to answer: the local checker runs
+        rig.ai._ai = state
+        assert not rig.ai._local_skipped(s)
+    local = Rig(tmp_path / "local", patterns=TYPO, checker=lambda: "local")
+    local.ai._ai = "ok"
+    assert not local.ai._local_skipped(s)  # `checker = "local"`: always

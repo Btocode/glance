@@ -74,10 +74,16 @@ class Rig:
         g = GlancedUnderTest(self.session, self.tmp.mktemp("g"), backend=backend, **kw)
         g.env.update(env or {})
         # These tests watch the strip itself (monitors, suspend, lock): it shows by itself.
+        # They also follow the local checker's process, which `checker = "ai"` (the default)
+        # does not even run while the (fake) AI answers: the local checker's findings here.
         cfg = g.dirs["cfg"] / "glance" / "config.toml"
         cfg.parent.mkdir(parents=True, exist_ok=True)
-        cfg.write_text((cfg.read_text() if cfg.exists() else "")
-                       + '\n[ui]\nsuggestions = "auto"\n')
+        text = cfg.read_text() if cfg.exists() else ""
+        if "[general]" in text:
+            text = text.replace("[general]", '[general]\nchecker = "local"', 1)
+        else:
+            text += '\n[general]\nchecker = "local"\n'
+        cfg.write_text(text + '\n[ui]\nsuggestions = "auto"\n')
         self.daemons.append(g)
         g.start()
         assert until(lambda: g.status().get("capture_connected")

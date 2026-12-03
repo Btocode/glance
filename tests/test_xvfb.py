@@ -369,8 +369,9 @@ def daemon(xvfb, tmp_path_factory):
     """glanced on the Xvfb display with its own D-Bus session (so its capture helper sees
     an empty accessibility bus, never the user's applications) and temp XDG directories.
     It starts with an invalid config.toml. Grammar runs on the harper-ls child (these tests
-    supervise it), even where the in-process engine is installed."""
-    with _glanced(xvfb, tmp_path_factory, "harper-ls") as d:
+    supervise it), even where the in-process engine is installed, and runs from the start
+    (GLANCE_GRAMMAR_SLEEP_MIN=0: not started lazily, never put to sleep)."""
+    with _glanced(xvfb, tmp_path_factory, "harper-ls", {"GLANCE_GRAMMAR_SLEEP_MIN": "0"}) as d:
         yield d
 
 
@@ -386,7 +387,7 @@ def native_daemon(xvfb, tmp_path_factory):
 
 
 @contextlib.contextmanager
-def _glanced(xvfb, tmp_path_factory, grammar: str):
+def _glanced(xvfb, tmp_path_factory, grammar: str, extra_env: dict | None = None):
     if shutil.which("dbus-run-session") is None:
         pytest.skip("dbus-run-session is not installed")
     if not HARPER.exists():
@@ -412,7 +413,7 @@ def _glanced(xvfb, tmp_path_factory, grammar: str):
            "XDG_SESSION_TYPE": "x11", "PATH": str(tools),
            "XDG_RUNTIME_DIR": str(dirs["rt"]), "XDG_CONFIG_HOME": str(dirs["cfg"]),
            "XDG_DATA_HOME": str(dirs["data"]), "GLANCE_STRICT_LOG": "1",
-           "GLANCE_GRAMMAR": grammar}
+           "GLANCE_GRAMMAR": grammar, **(extra_env or {})}
     for name in ("WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS"):
         env.pop(name, None)
     log_path = home / "glanced.stderr"
@@ -621,3 +622,13 @@ def test_browser_style_selection_owner_counts_for_its_window(xvfb, monkeypatch):
         sel.close()
         app.close()
         other.close()
+
+
+def test_daemon_starts_the_grammar_checker_only_when_a_check_needs_it(xvfb, tmp_path_factory):
+    """The default: harper-ls is not started with glanced (nothing has been typed yet), so
+    its ~165 MB are only taken while it is used."""
+    with _glanced(xvfb, tmp_path_factory, "harper-ls") as d:
+        assert _wait(lambda: d.request("status") is not None, 10.0)
+        st = d.request("status")
+        assert st["grammar_asleep"] and st["harper_alive"]  # asleep is healthy
+        assert d.children("glance.capture.main") and d.children("harper-ls") == []

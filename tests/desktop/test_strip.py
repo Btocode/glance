@@ -202,7 +202,9 @@ def test_strip_is_hidden_until_the_icon_is_clicked(s):
 
 def test_icon_click_opens_the_strip_and_the_focus_stays_in_the_app(s):
     _click_icon(s)
-    assert _wait(lambda: s.overlay().get("strip"), 3.0), s.overlay()
+    # the strip opens at once; its sentence follows once the grammar checker (started for
+    # this first check, ~0.7 s) has answered
+    assert _wait(lambda: s.overlay().get("strip_text") == FIXED, 4.0), s.overlay()
     o = s.overlay()
     assert o["strip_text"] == FIXED and o["can_use"] is True and o["panel"] is None
     assert o["enter_grabbed"] is True and o["escape_grabbed"] is True
@@ -215,7 +217,7 @@ def test_icon_click_opens_the_strip_and_the_focus_stays_in_the_app(s):
 
 def test_escape_closes_the_opened_strip(s):
     _click_icon(s)
-    assert _wait(lambda: s.overlay().get("strip"), 3.0), s.overlay()
+    assert _wait(lambda: s.overlay().get("strip_text") == FIXED, 4.0), s.overlay()
     s.screen.chord("Escape")
     assert _wait(lambda: s.overlay().get("strip") is None, 3.0), s.overlay()
     assert _wait(lambda: not s.overlay().get("escape_grabbed"), 3.0)

@@ -308,6 +308,7 @@ class AiCoordinator:
         self._max_words = max_words  # `[ai] max_words`: the most words one call is sent
         self._correction = correction  # `[general] correction`: "minimal" or "fluent"
         self._checker = checker  # `[general] checker`: "ai" or "local"
+        self._no_answer: tuple[str, str] | None = None  # (field, text) the AI did not answer
         # The language of a text confidently not English (None: English or unsure)
         self._language_of = language_of
         self._voice = voice  # `[style] voice`: the user's note on how they write
@@ -357,6 +358,7 @@ class AiCoordinator:
         c.extra_ignored.append(self._ignored)
         c.extra_corrects.append(self._corrects)
         c.extra_local_hidden.append(self._local_hidden)
+        c.extra_local_skip.append(self._local_skipped)
         c.extra_status.append(self._status)
         c.extra_use.append(self._use_selected)
         c.extra_preview.append(self._preview_strip)
@@ -593,6 +595,14 @@ class AiCoordinator:
         entry = self._entry_for(s)
         return entry is not None and entry.corrects and entry.words is None
 
+    def _local_skipped(self, s: FieldSnapshot) -> bool:
+        """`[general] checker = "ai"` with an AI that answers: the local checker is not run
+        for `s` at all (its findings would only be hidden), so it is never even started.
+        It runs once the AI gave no answer for this text (`_no_answer`), or with no AI."""
+        if self._checker() != "ai" or self._ai != "ok" or self._failure(s) is not None:
+            return False
+        return self._no_answer != (s.field_id, s.text)
+
     def _local_hidden(self, s: FieldSnapshot) -> bool:
         """`[general] checker = "ai"`: while the AI's check of this text is on its way (or
         it answered), the local checker's findings stay out of the strip: the AI's are the
@@ -748,6 +758,14 @@ class AiCoordinator:
                 # Not silent: the strip says the quick fixes are all there is this time.
                 self._failed = (s.field_id, s.text, failure)
                 log_event("check_ai_failed", kind=failure)
+            if job.gen == self._c.generation and failure != "cancelled" and (
+                    entry is None or not entry.corrects):
+                # No corrected text from the AI for this text: the local checker's findings
+                # count again (alone, or next to the AI's), and it was skipped
+                # (`_local_skipped`): run it now.
+                self._no_answer = (s.field_id, s.text)
+                self._c.recheck()
+                return
         self._c.refresh()
 
     def _pending_check(self) -> _Job | None:

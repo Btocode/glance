@@ -13,6 +13,16 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 - glance-capture is lighter (about 20 MB less): on X11 it follows the active window through
   the window manager's own properties instead of Wnck and GDK, and it no longer loads the
   config writer it never uses.
+- With `checker = "ai"` (the default) and an AI that answers, the local grammar checker
+  is not run at all, since its findings would only be hidden behind the AI's: its process
+  is not even started (about 165 MB) until it is needed: no AI, an AI that gave no
+  corrected text, Fix grammar, the editor. It starts on that first use (~0.7 s).
+- Glance Shot reads text in a short-lived process: the OCR models and buffers (55 MB on
+  the first read, more after each) no longer stay in glanced. About 70 ms more per read.
+
+### Fixed
+- The end-to-end tests for Fix all and its undo check the field first (since 0.5 a field
+  is checked when asked) and use a sentence whose fix is safe.
 
 ## [0.6.3] - 2026-12-02
 

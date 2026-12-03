@@ -29,7 +29,9 @@ from tests.desktop.test_writeback_gtk import _pump
 pytestmark = pytest.mark.desktop
 
 APP = Path(__file__).with_name("gtk_app.py")
-TEXT = "Teh quick brown fox jumps over the lazy dog."
+# A lowercase sentence start: one safe fix ("The"). A misspelling such as "Teh" has several
+# suggestions (The, Th, Tech), which Fix all rightly leaves to the user.
+TEXT = "the quick brown fox jumps over the lazy dog."
 HARPER = Path.home() / ".local/share/glance/bin/harper-ls"
 
 
@@ -119,8 +121,11 @@ def session(tmp_path_factory):
 
 
 def test_fix_all_hotkey_fixes_text(session):
-    assert _wait(lambda: session.status().get("local_issues", 0) >= 1, 5), session.status()
-    assert session.buffer().startswith("Teh quick")
+    # Since 0.5 a field is checked when asked (`[general] check = "shortcut"`, the default):
+    # Super+Alt+G first, as a user would. The grammar checker starts for that first check.
+    session.hotkey("g")
+    assert _wait(lambda: session.status().get("local_issues", 0) >= 1, 8), session.status()
+    assert session.buffer().startswith("the quick")
     session.hotkey("f")
     assert _wait(lambda: session.buffer().startswith("The quick"), 2.0), session.buffer()
 
@@ -128,7 +133,7 @@ def test_fix_all_hotkey_fixes_text(session):
 def test_revert_hotkey_restores(session):
     assert session.buffer().startswith("The quick"), "needs the fix from the test before"
     session.hotkey("z")
-    assert _wait(lambda: session.buffer().startswith("Teh quick"), 2.0), session.buffer()
+    assert _wait(lambda: session.buffer().startswith("the quick"), 2.0), session.buffer()
 
 
 def test_pause_cli(session):
