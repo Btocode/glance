@@ -141,7 +141,6 @@ class TimedGlanced:
         self.env = {**session.env, "XDG_RUNTIME_DIR": str(self.dirs["rt"]),
                     "XDG_CONFIG_HOME": str(self.dirs["cfg"]),
                     "XDG_DATA_HOME": str(self.dirs["data"]), "GLANCE_STRICT_LOG": "1",
-                    "GLANCE_GRAMMAR_SLEEP_MIN": "0",
                     "GLANCE_TEST": "1", "PYTHONPATH": f"{REPO}{os.pathsep}{REPO / 'src'}", **(env or {})}
         if fake:
             self.env["GLANCE_FAKE_BACKEND"] = "1"

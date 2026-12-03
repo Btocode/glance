@@ -49,7 +49,8 @@ def names(pids: list[int]) -> list[str]:
 
 def test_idle_cpu(rig):
     pids = rig.g.pids()
-    assert len(pids) >= 3, names(pids)  # glanced, glance-capture, harper-ls
+    # glanced and glance-capture; harper-ls only once a check needed it (0.6.4 defaults)
+    assert len(pids) >= 2, names(pids)
     cpu = proc_cpu(pids, 60.0)
     print("\nidle CPU over 60 s, % of one core:", round(cpu, 3), names(pids))
     assert cpu < 0.5
