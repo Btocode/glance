@@ -9,6 +9,12 @@ The grammar engine `glance_core` is versioned and released on its own (`core-v*`
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-03
+
+### Added
+- `GLANCE_GRAMMAR_SLEEP_MIN` (environment, as `GLANCE_GRAMMAR`): overrides
+  `[general] grammar_sleep_min`, e.g. 0 to keep the grammar checker running from the start.
+
 ### Changed
 - glance-capture is lighter (about 20 MB less): on X11 it follows the active window through
   the window manager's own properties instead of Wnck and GDK, and it no longer loads the
@@ -261,7 +267,8 @@ The first public version, for Linux on X11.
   systemd user unit.
 - MIT licence, contributing guide, code of conduct and security policy.
 
-[Unreleased]: https://github.com/Btocode/glance/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/Btocode/glance/compare/v0.6.4...HEAD
+[0.6.4]: https://github.com/Btocode/glance/releases/tag/v0.6.4
 [0.6.3]: https://github.com/Btocode/glance/releases/tag/v0.6.3
 [0.6.2]: https://github.com/Btocode/glance/releases/tag/v0.6.2
 [0.6.0]: https://github.com/Btocode/glance/releases/tag/v0.6.0
