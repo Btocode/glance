@@ -1,7 +1,5 @@
 """XlibScreen against a private Xvfb with mini_wm (never the user's display)."""
 import os
-import subprocess
-import sys
 import time
 from pathlib import Path
 
